@@ -37,7 +37,7 @@ Antes de abrir um PR, verifique:
 
 - [ ] O código está funcionando localmente
 - [ ] As migrations foram geradas se houver mudança nos models
-- [ ] O PR está sendo aberto para a branch `develop`
+- [ ] O PR está sendo aberto para a branch `main`
 - [ ] O título do PR segue o padrão de commits
 - [ ] A descrição explica o que foi feito e por quê
 
