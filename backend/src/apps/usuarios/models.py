@@ -3,6 +3,18 @@ from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 
 
+class Casa(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    nome = models.CharField(max_length=255)
+
+    @property
+    def total_usuarios(self):
+        return self.usuarios.count()
+
+    def __str__(self):
+        return self.nome
+
+
 class UserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
         if not email:
@@ -24,6 +36,13 @@ class User(AbstractUser):
     username = None
     nome_completo = models.CharField(max_length=255)
     email = models.EmailField(unique=True)
+    casa = models.ForeignKey(
+        Casa,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='usuarios',
+    )
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['nome_completo']
