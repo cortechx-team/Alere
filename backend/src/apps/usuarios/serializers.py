@@ -1,0 +1,26 @@
+from rest_framework import serializers
+from .models import User
+
+
+class RegistroSerializer(serializers.ModelSerializer):
+    senha = serializers.CharField(write_only=True, min_length=8)
+
+    class Meta:
+        model = User
+        fields = ['id', 'nome_completo', 'email', 'senha']
+        read_only_fields = ['id']
+        extra_kwargs = {
+            'email': {'validators': []},
+        }
+
+    def create(self, validated_data):
+        senha = validated_data.pop('senha')
+        user = User(**validated_data)
+        user.set_password(senha)
+        user.save()
+        return user
+
+
+class LoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    senha = serializers.CharField()
