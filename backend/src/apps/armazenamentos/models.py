@@ -24,7 +24,7 @@ class TipoRemocao(str, Enum):
 class HistoricoRemocao(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     armazenamento = models.ForeignKey(Armazenamento, on_delete=models.CASCADE) # registrar de qual armazenamento o alimento foi removido
-    usuario = models.ForeignKey('usuarios.User', on_delete=models.CASCADE) # registrar qual usuário fez a remoção
+    usuario = models.ForeignKey('usuarios.User', on_delete=models.SET_NULL, null=True) # registrar qual usuário fez a remoção
     quantidade_removida = models.DecimalField(max_digits=8, decimal_places=2)
     tipo_remocao = models.CharField(choices=[(TipoRemocao.USADO.value, 'Usado'), (TipoRemocao.DESCARTADO.value, 'Descartado')], max_length=20)
     data_remocao = models.DateField(auto_now_add=True)
