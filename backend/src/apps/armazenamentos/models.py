@@ -5,7 +5,7 @@ from enum import Enum
 
 class Armazenamento(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    alimento = models.ForeignKey('alimentos.Alimento', on_delete=models.CASCADE) # registrar qual alimento está sendo armazenado
+    alimento = models.ForeignKey('alimentos.Alimento', on_delete=models.PROTECT) # registrar qual alimento está sendo armazenado
     quantidade_inicial = models.DecimalField(max_digits=8, decimal_places=2)
     quantidade_restante = models.DecimalField(max_digits=8, decimal_places=2)
     unidade = models.CharField(max_length=20) # ex: kg, litros, unidades
