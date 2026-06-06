@@ -34,11 +34,11 @@ class HistoricoRemocaoQuerySet(CasaBaseQuerySet):\
     # Ao herdar de CasaBaseQuerySet, o HistoricoRemocaoQuerySet já possui o método por_casa, que permite filtrar os itens de acordo com a casa relacionada.
     
     def usados(self):
-        return self.filter(tipo="usado")
+        return self.filter(tipo_remocao="usado")
 
 
     def descartados(self):
-        return self.filter(tipo="descartado")
+        return self.filter(tipo_remocao="descartado")
 
 
     # Retorna os registros de remoção dentro de um período específico, filtrando pela data de remoção.
