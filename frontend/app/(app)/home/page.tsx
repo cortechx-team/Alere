@@ -10,6 +10,7 @@ type Usuario = {
 };
 
 export default function HomePage() {
+<<<<<<< Updated upstream
   const [usuario, setUsuario] = useState<Usuario | null>(null);
 
   useEffect(() => {
@@ -46,10 +47,29 @@ export default function HomePage() {
       quantidade: "300g",
       vencimento: "1 dia",
       urgente: true,
+=======
+  const alimentos = [
+    {
+      id: 1,
+      nome: "Leite Integral",
+      categoria: "Laticínio",
+      quantidade: "2L",
+      validade: "2 dias",
+      hub: "Geladeira",
+    },
+    {
+      id: 2,
+      nome: "Frango",
+      categoria: "Carne",
+      quantidade: "1kg",
+      validade: "7 dias",
+      hub: "Congelador",
+>>>>>>> Stashed changes
     },
   ];
 
   return (
+<<<<<<< Updated upstream
     <div className="min-h-screen bg-[#FBF7F2] pb-32">
 
       <header className="bg-white shadow-sm p-5 flex justify-between items-center">
@@ -140,6 +160,74 @@ export default function HomePage() {
         <button>Despensa</button>
       </nav>
 
+=======
+    <div className="min-h-screen bg-[#FBF7F2] pb-24">
+
+      <header className="bg-white p-5 shadow-sm">
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold text-[#6B4226]">
+              Alere
+            </h1>
+
+            <p className="text-sm text-gray-600">
+              Olá, Gabriela
+            </p>
+          </div>
+
+          <a
+            href="/calendar"
+            className="bg-[#6B7F3A] text-white px-4 py-2 rounded-xl"
+          >
+            Calendar
+          </a>
+        </div>
+      </header>
+
+      <div className="m-4 bg-red-100 border border-red-300 rounded-xl p-4">
+        ⚠️ Você possui 3 itens próximos do vencimento
+      </div>
+
+      <div className="px-4 space-y-4">
+        {alimentos.map((item) => (
+          <a
+            key={item.id}
+            href={`/food/${item.id}`}
+            className="block bg-white p-4 rounded-2xl shadow"
+          >
+            <div className="flex justify-between">
+              <h2 className="font-bold text-lg">
+                {item.nome}
+              </h2>
+
+              <span className="bg-[#6B7F3A] text-white px-3 py-1 rounded-full text-xs">
+                {item.categoria}
+              </span>
+            </div>
+
+            <p>{item.quantidade}</p>
+
+            <p className="text-red-500 font-medium">
+              Vence em {item.validade}
+            </p>
+          </a>
+        ))}
+      </div>
+
+      <a
+        href="/add-food"
+        className="fixed bottom-20 right-5 w-14 h-14 rounded-full bg-[#6B7F3A] text-white flex items-center justify-center text-3xl shadow-lg"
+      >
+        +
+      </a>
+
+      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t h-16 flex justify-around items-center">
+        <button>Todos</button>
+        <button>Geladeira</button>
+        <button>Congelador</button>
+        <button>Despensa</button>
+      </nav>
+>>>>>>> Stashed changes
     </div>
   );
 }
