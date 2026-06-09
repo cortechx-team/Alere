@@ -38,4 +38,7 @@ def validar_usuario_pertence_casa(user, casa):
     if user.casa != casa:
         raise ValidationError('O usuário não pertence a esta casa.')
     
+def validar_usuario_sem_casa(user):
     
+    if user.casa is not None:
+        raise ValidationError('Você já pertence a uma casa.')
