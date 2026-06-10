@@ -3,9 +3,10 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.db import IntegrityError
 
 from .serializers import RegistroSerializer, LoginSerializer
-from .validators import validar_email_unico, validar_credenciais
+from .validators import validar_credenciais
 
 
 @api_view(['POST'])
@@ -14,13 +15,14 @@ def registro(request):
     serializer = RegistroSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
-    if not validar_email_unico(serializer.validated_data['email']):
+    try:
+        user = serializer.save()
+    except IntegrityError:
         return Response(
             {'erro': 'Este e-mail já está cadastrado.'},
             status=status.HTTP_409_CONFLICT
         )
 
-    user = serializer.save()
     return Response(
         RegistroSerializer(user).data,
         status=status.HTTP_201_CREATED
@@ -44,6 +46,7 @@ def login(request):
         'access': str(tokens.access_token),
         'refresh': str(tokens),
     }, status=status.HTTP_200_OK)
+
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])

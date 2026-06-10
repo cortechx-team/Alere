@@ -9,9 +9,6 @@ class RegistroSerializer(serializers.ModelSerializer):
         model = User
         fields = ['id', 'nome_completo', 'email', 'senha']
         read_only_fields = ['id']
-        extra_kwargs = {
-            'email': {'validators': []},
-        }
 
     def create(self, validated_data):
         senha = validated_data.pop('senha')
