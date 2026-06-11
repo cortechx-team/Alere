@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import User
-
+from .models import Casa
 
 class RegistroSerializer(serializers.ModelSerializer):
     senha = serializers.CharField(write_only=True, min_length=8)
@@ -9,9 +9,6 @@ class RegistroSerializer(serializers.ModelSerializer):
         model = User
         fields = ['id', 'nome_completo', 'email', 'senha']
         read_only_fields = ['id']
-        extra_kwargs = {
-            'email': {'validators': []},
-        }
 
     def create(self, validated_data):
         senha = validated_data.pop('senha')
@@ -24,3 +21,9 @@ class RegistroSerializer(serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     senha = serializers.CharField()
+
+class CasaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Casa
+        fields = ['id', 'nome']
+        read_only_fields = ['id']

@@ -1,13 +1,7 @@
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, ValidationError, PermissionDenied
 from django.contrib.auth import authenticate
 
 from .models import User
-
-
-def validar_email_unico(email):
-    if User.objects.filter(email=email).exists():
-        return False
-    return True
 
 
 def validar_credenciais(email, senha):
@@ -15,3 +9,27 @@ def validar_credenciais(email, senha):
     if user is None:
         raise AuthenticationFailed('E-mail ou senha inválidos.')
     return user
+
+
+def validar_limite_casa(casa):
+    LIMITE_USUARIOS = 7
+
+    if casa.usuarios.count() >= LIMITE_USUARIOS:
+        raise ValidationError(
+            f'A casa "{casa.nome}" já atingiu o limite de {LIMITE_USUARIOS} usuários.'
+        )
+
+
+def validar_permissao_admin(user, casa):
+    if user.casa != casa or not user.is_admin:
+        raise PermissionDenied('Apenas administradores da casa podem realizar esta ação.')
+
+
+def validar_usuario_pertence_casa(user, casa):
+    if user.casa != casa:
+        raise ValidationError('O usuário não pertence a esta casa.')
+
+
+def validar_usuario_sem_casa(user):
+    if user.casa is not None:
+        raise ValidationError('Você já pertence a uma casa.')
