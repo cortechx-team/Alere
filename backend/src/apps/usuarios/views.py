@@ -8,6 +8,9 @@ from django.db import IntegrityError
 from .serializers import RegistroSerializer, LoginSerializer
 from .validators import validar_credenciais
 
+from .serializers import CasaSerializer
+from .validators import validar_usuario_sem_casa
+
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
@@ -56,3 +59,18 @@ def me(request):
         'nome_completo': request.user.nome_completo,
         'email': request.user.email,
     }, status=status.HTTP_200_OK)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def criar_casa(request):
+    validar_usuario_sem_casa(request.user)
+
+    serializer = CasaSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    casa = serializer.save()
+
+    request.user.casa = casa
+    request.user.is_admin = True
+    request.user.save()
+
+    return Response(CasaSerializer(casa).data, status=status.HTTP_201_CREATED)
