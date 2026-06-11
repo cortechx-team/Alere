@@ -1,6 +1,10 @@
+from django.db import models
 from django.contrib.auth.models import BaseUserManager
 
-
+class CasaBaseQuerySet(models.QuerySet):
+    def por_casa(self, casa_id):
+        return self.filter(casa_id=casa_id) ## filtra os itens de acordo com a casa relacionada. 
+      
 class UserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
         if not email:
