@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import User
-
+from .models import Casa
 
 class RegistroSerializer(serializers.ModelSerializer):
     senha = serializers.CharField(write_only=True, min_length=8)
@@ -24,3 +24,9 @@ class RegistroSerializer(serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     senha = serializers.CharField()
+
+class CasaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Casa
+        fields = ['id', 'nome']
+        read_only_fields = ['id']
