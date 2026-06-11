@@ -29,6 +29,7 @@ class User(AbstractUser):
         blank=True,
         related_name='usuarios',
     )
+    is_admin = models.BooleanField(default=False)
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['nome_completo']
