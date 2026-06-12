@@ -11,32 +11,27 @@ from .validators import ArmazenamentoValidator
 class ArmazenamentoSerializer(serializers.ModelSerializer):
     alimento = serializers.PrimaryKeyRelatedField(queryset=Alimento.objects.all())
     casa = serializers.PrimaryKeyRelatedField(queryset=Casa.objects.all())
+    
+    # Retorna nome do alimento e categoria junto na resposta (Apenas leitura)
+    alimento_nome = serializers.CharField(source='alimento.nome', read_only=True)
+    categoria_nome = serializers.CharField(source='alimento.categoria.nome', read_only=True)
 
     class Meta:
-        # formato do JSON de entrada/saída para os endpoints relacionados a Armazenamento
         model = Armazenamento
         fields = [
             'id',
             'alimento',
+            'alimento_nome',
+            'categoria_nome',
             'casa',
-            'quantidade_inicial',
-            'quantidade_restante',
+            'quantidade_inicial',   # Incluído na resposta
+            'quantidade_restante',  # Incluído na resposta
             'unidade',
             'data_validade',
             'data_cadastro',
             'compartimento',
         ]
-
-        # quantidade_restante e data_cadastro são gerados automaticamente, não devem ser enviados pelo cliente.
         read_only_fields = ['id', 'quantidade_restante', 'data_cadastro']
-
-    def validate_quantidade_inicial(self, value):
-        try:
-            if value <= 0:
-                raise serializers.ValidationError('Quantidade inicial deve ser maior que zero.')
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(exc.messages)
-        return value
 
     def validate(self, attrs):
         instance = self.instance
@@ -45,6 +40,7 @@ class ArmazenamentoSerializer(serializers.ModelSerializer):
         data_validade = attrs.get('data_validade', getattr(instance, 'data_validade', None))
         compartimento = attrs.get('compartimento', getattr(instance, 'compartimento', None))
 
+        # Validações delegam estritamente para ArmazenamentoValidator
         if quantidade_inicial is not None and compartimento is not None:
             try:
                 ArmazenamentoValidator.validar_criacao(
@@ -55,12 +51,10 @@ class ArmazenamentoSerializer(serializers.ModelSerializer):
             except DjangoValidationError as exc:
                 errors = {}
                 for msg in exc.messages:
-                    # Converte para minúsculo para comparar com segurança
                     msg_lower = msg.lower()
-                    
                     if "quantidade inicial" in msg_lower:
                         errors['quantidade_inicial'] = msg
-                    elif "data de validade" in msg_lower: 
+                    elif "data de validade" in msg_lower:
                         errors['data_validade'] = msg
                     else:
                         errors['non_field_errors'] = msg
@@ -70,8 +64,6 @@ class ArmazenamentoSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-
-        # calcula validade automaticamente se não for fornecida, usando o validador ArmazenamentoValidator.calcular_validade para a categoria do alimento e compartimento
         if not validated_data.get('data_validade'):
             alimento = validated_data.get('alimento')
             compartimento = validated_data.get('compartimento')
@@ -91,32 +83,32 @@ class ArmazenamentoSerializer(serializers.ModelSerializer):
 
 
 class HistoricoRemocaoSerializer(serializers.ModelSerializer):
-    alimento = serializers.PrimaryKeyRelatedField(queryset=Alimento.objects.all())
-    casa = serializers.PrimaryKeyRelatedField(queryset=Casa.objects.all())
-    usuario = serializers.PrimaryKeyRelatedField(queryset=User.objects.all(), required=False, allow_null=True)
+    # Serializa usando os novos nomes exigidos pela API externa
+    quantidade = serializers.DecimalField(source='quantidade_removida', max_digits=10, decimal_places=2)
+    removido_quando = serializers.DateTimeField(source='data_remocao', read_only=True)
     
+    # Mantidos internamente para o método create encontrar o contexto, se enviado
+    alimento = serializers.PrimaryKeyRelatedField(queryset=Alimento.objects.all(), write_only=True, required=False)
+    casa = serializers.PrimaryKeyRelatedField(queryset=Casa.objects.all(), write_only=True, required=False)
+    usuario = serializers.PrimaryKeyRelatedField(queryset=User.objects.all(), write_only=True, required=False, allow_null=True)
+
     class Meta:
         model = HistoricoRemocao
         fields = [
             'id',
-            'casa',
-            'alimento',
-            'usuario',
-            'quantidade_removida',
             'tipo_remocao',
-            'data_remocao',
+            'quantidade',
+            'removido_quando',
+            'alimento',  # Permite a entrada no POST, mas some na resposta
+            'casa',
+            'usuario',
         ]
-        # data_remocao é gerada automaticamente, não deve ser enviada pelo cliente.
-        read_only_fields = ['id', 'data_remocao']
 
-    def validate_quantidade_removida(self, value):
+    # CORRIGIDO: O nome do método deve bater com a propriedade exposta ('quantidade')
+    def validate_quantidade(self, value):
         if value <= 0:
             raise serializers.ValidationError('Quantidade removida deve ser maior que zero.')
         return value
-
-    def validate(self, attrs):
-        request = self.context.get('request')
-        return attrs
 
     def create(self, validated_data):
         if validated_data.get('usuario') is None:

@@ -26,7 +26,7 @@ class ArmazenamentoSerializerTests(TestCase):
         )
         self.data_validade = (timezone.now().date() + timedelta(days=7)).isoformat()
 
-    def test_criacao_valida_define_quantidade_restante(self):
+    def test_criacao_valida_define_quantidade_restante_e_retorna_nomes(self):
         serializer = ArmazenamentoSerializer(data={
             'alimento': str(self.alimento.id),
             'casa': str(self.casa.id),
@@ -37,13 +37,17 @@ class ArmazenamentoSerializerTests(TestCase):
         })
 
         self.assertTrue(serializer.is_valid(), serializer.errors)
-
         instance = serializer.save()
 
+        # Validações de integridade no banco de dados
         self.assertEqual(instance.quantidade_inicial, Decimal('10.00'))
         self.assertEqual(instance.quantidade_restante, Decimal('10.00'))
         self.assertEqual(instance.casa, self.casa)
         self.assertEqual(instance.alimento, self.alimento)
+
+        # Validações dos novos campos incluídos na resposta (Dicionário .data)
+        self.assertEqual(serializer.data['alimento_nome'], 'Arroz')
+        self.assertEqual(serializer.data['categoria_nome'], 'Categoria Teste')
 
     def test_quantidade_inicial_zero_e_rejeitada(self):
         serializer = ArmazenamentoSerializer(data={
@@ -69,6 +73,7 @@ class ArmazenamentoSerializerTests(TestCase):
         })
 
         self.assertFalse(serializer.is_valid())
+        # Agora o serializer mapeia corretamente para a chave do campo
         self.assertIn('data_validade', serializer.errors)
 
 
@@ -102,14 +107,13 @@ class HistoricoRemocaoSerializerTests(TestCase):
             data={
                 'casa': str(self.casa.id),
                 'alimento': str(self.alimento.id),
-                'quantidade_removida': '1.50',
+                'quantidade': '1.50', 
                 'tipo_remocao': TipoRemocao.USADO.value,
             },
             context={'request': type('Request', (), {'user': self.usuario_contexto})()},
         )
 
         self.assertTrue(serializer.is_valid(), serializer.errors)
-
         instance = serializer.save()
 
         self.assertEqual(instance.usuario, self.usuario_contexto)
@@ -122,14 +126,13 @@ class HistoricoRemocaoSerializerTests(TestCase):
                 'casa': str(self.casa.id),
                 'alimento': str(self.alimento.id),
                 'usuario': str(self.usuario_explicitado.id),
-                'quantidade_removida': '2.00',
+                'quantidade': '2.00',  
                 'tipo_remocao': TipoRemocao.DESCARTADO.value,
             },
             context={'request': type('Request', (), {'user': self.usuario_contexto})()},
         )
 
         self.assertTrue(serializer.is_valid(), serializer.errors)
-
         instance = serializer.save()
 
         self.assertEqual(instance.usuario, self.usuario_explicitado)
@@ -139,9 +142,9 @@ class HistoricoRemocaoSerializerTests(TestCase):
         serializer = HistoricoRemocaoSerializer(data={
             'casa': str(self.casa.id),
             'alimento': str(self.alimento.id),
-            'quantidade_removida': '0',
+            'quantidade': '0',  
             'tipo_remocao': TipoRemocao.USADO.value,
         })
 
         self.assertFalse(serializer.is_valid())
-        self.assertIn('quantidade_removida', serializer.errors)
+        self.assertIn('quantidade', serializer.errors)
