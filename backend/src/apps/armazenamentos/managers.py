@@ -30,7 +30,7 @@ class ArmazenamentoQuerySet(CasaBaseQuerySet):
         return self.order_by('data_validade')
     
 
-class HistoricoRemocaoQuerySet(CasaBaseQuerySet):\
+class HistoricoRemocaoQuerySet(CasaBaseQuerySet):
     # Ao herdar de CasaBaseQuerySet, o HistoricoRemocaoQuerySet já possui o método por_casa, que permite filtrar os itens de acordo com a casa relacionada.
     
     def usados(self):
