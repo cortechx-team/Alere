@@ -1,5 +1,6 @@
 from django.db import models
 import uuid
+from .managers import AlimentoManager, CategoriaManager
 
 class Categoria(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -11,6 +12,8 @@ class Categoria(models.Model):
     def __str__(self):
         return self.nome
     
+    objects = CategoriaManager()
+    
 
 class Alimento(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -20,3 +23,5 @@ class Alimento(models.Model):
 
     def __str__(self):
         return self.nome
+    
+    objects = AlimentoManager()
