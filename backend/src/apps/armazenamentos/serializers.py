@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from django.utils import timezone
+from datetime import date
 
 from apps.alimentos.models import Alimento
 from apps.usuarios.models import Casa, User
@@ -41,17 +42,16 @@ class ArmazenamentoSerializer(serializers.ModelSerializer):
         data_validade = attrs.get('data_validade', getattr(instance, 'data_validade', None))
         compartimento = attrs.get('compartimento', getattr(instance, 'compartimento', None))
 
-        from datetime import date
-        if data_validade:
-            # Permite validar string ISO diretamente, mas converte para date para garantir a validação de passado
-            if isinstance(data_validade, str):
-                data_validade = date.fromisoformat(data_validade)
+        # se por algum motivo o dado ainda for str, convertemos. Caso contrário, usamos direto.
+        if isinstance(data_validade, str):
+            data_validade = date.fromisoformat(data_validade)
             
-            if data_validade < date.today():
-                raise serializers.ValidationError({'data_validade': 'Data de validade não pode ser no passado.'})
+        # compara usando o fuso horário correto do Django (localdate)
+        if data_validade and data_validade < timezone.localdate():
+            raise serializers.ValidationError({'data_validade': 'Data de validade não pode ser no passado.'})
+
         if quantidade_inicial is not None and compartimento is not None:
             try:
-                # Convertemos para float caso venha como string do payload
                 ArmazenamentoValidator.validar_criacao(
                     quantidade_inicial=float(quantidade_inicial),
                     data_validade=data_validade,
@@ -96,7 +96,7 @@ class HistoricoRemocaoSerializer(serializers.ModelSerializer):
     quantidade = serializers.DecimalField(source='quantidade_removida', max_digits=10, decimal_places=2)
     removido_quando = serializers.DateTimeField(source='data_remocao', read_only=True)
     
-    # Mantidos internamente para o método create encontrar o contexto, se enviado
+    # Campos de escrita para aceitar os IDs relacionados, mas não os expõe na resposta
     alimento = serializers.PrimaryKeyRelatedField(queryset=Alimento.objects.all(), write_only=True, required=False)
     casa = serializers.PrimaryKeyRelatedField(queryset=Casa.objects.all(), write_only=True, required=False)
     usuario = serializers.PrimaryKeyRelatedField(queryset=User.objects.all(), write_only=True, required=False, allow_null=True)
