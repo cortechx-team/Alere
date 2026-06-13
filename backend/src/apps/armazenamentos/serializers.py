@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from django.utils import timezone
 
 from apps.alimentos.models import Alimento
 from apps.usuarios.models import Casa, User
@@ -40,11 +41,19 @@ class ArmazenamentoSerializer(serializers.ModelSerializer):
         data_validade = attrs.get('data_validade', getattr(instance, 'data_validade', None))
         compartimento = attrs.get('compartimento', getattr(instance, 'compartimento', None))
 
-        # Validações delegam estritamente para ArmazenamentoValidator
+        from datetime import date
+        if data_validade:
+            # Permite validar string ISO diretamente, mas converte para date para garantir a validação de passado
+            if isinstance(data_validade, str):
+                data_validade = date.fromisoformat(data_validade)
+            
+            if data_validade < date.today():
+                raise serializers.ValidationError({'data_validade': 'Data de validade não pode ser no passado.'})
         if quantidade_inicial is not None and compartimento is not None:
             try:
+                # Convertemos para float caso venha como string do payload
                 ArmazenamentoValidator.validar_criacao(
-                    quantidade_inicial=quantidade_inicial,
+                    quantidade_inicial=float(quantidade_inicial),
                     data_validade=data_validade,
                     compartimento=compartimento,
                 )
@@ -52,9 +61,9 @@ class ArmazenamentoSerializer(serializers.ModelSerializer):
                 errors = {}
                 for msg in exc.messages:
                     msg_lower = msg.lower()
-                    if "quantidade inicial" in msg_lower:
+                    if "quantidade" in msg_lower:
                         errors['quantidade_inicial'] = msg
-                    elif "data de validade" in msg_lower:
+                    elif "validade" in msg_lower or "passado" in msg_lower:
                         errors['data_validade'] = msg
                     else:
                         errors['non_field_errors'] = msg
@@ -104,7 +113,6 @@ class HistoricoRemocaoSerializer(serializers.ModelSerializer):
             'usuario',
         ]
 
-    # CORRIGIDO: O nome do método deve bater com a propriedade exposta ('quantidade')
     def validate_quantidade(self, value):
         if value <= 0:
             raise serializers.ValidationError('Quantidade removida deve ser maior que zero.')

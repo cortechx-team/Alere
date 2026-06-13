@@ -21,4 +21,5 @@ from django.views.generic import RedirectView
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('auth/', include('apps.usuarios.urls')),
+    path('', include('apps.armazenamentos.urls')),
 ]

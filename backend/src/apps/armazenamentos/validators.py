@@ -6,10 +6,15 @@ class ArmazenamentoValidator:
 
     @staticmethod
     def validar_criacao(quantidade_inicial, data_validade, compartimento):
-        if quantidade_inicial <= 0:
+        if float(quantidade_inicial) <= 0:
             raise ValidationError("Quantidade inicial deve ser maior que zero.")
-        if data_validade and data_validade < date.today():
-            raise ValidationError("Data de validade não pode ser no passado.")
+            
+        if data_validade:
+            if isinstance(data_validade, str):
+                data_validade = date.fromisoformat(data_validade)
+                
+            if data_validade < date.today():
+                raise ValidationError("Data de validade não pode ser no passado.")
 
     @staticmethod
     def validar_movimentacao(armazenamento, novo_compartimento):
@@ -25,13 +30,12 @@ class ArmazenamentoValidator:
 
     @staticmethod
     def calcular_validade(categoria, compartimento, data_referencia=None):
-        from apps.armazenamentos.models import Armazenamento
         data = data_referencia or date.today()
 
         mapa = {
-            Armazenamento.Compartimento.GELADEIRA:  categoria.dias_geladeira,
-            Armazenamento.Compartimento.CONGELADOR: categoria.dias_congelador,
-            Armazenamento.Compartimento.DESPENSA:   categoria.dias_despensa,
+            'geladeira':  categoria.dias_geladeira,
+            'congelador': categoria.dias_congelador,
+            'despensa':   categoria.dias_despensa,
         }
 
         dias = mapa.get(compartimento)
