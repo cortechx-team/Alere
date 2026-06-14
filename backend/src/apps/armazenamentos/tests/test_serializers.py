@@ -8,6 +8,8 @@ from apps.alimentos.models import Alimento, Categoria
 from apps.armazenamentos.models import Armazenamento, HistoricoRemocao, TipoRemocao
 from apps.armazenamentos.serializers import ArmazenamentoSerializer, HistoricoRemocaoSerializer
 from apps.usuarios.models import Casa, User
+from django.utils import timezone
+from datetime import timedelta
 
 
 class ArmazenamentoSerializerTests(TestCase):
@@ -21,7 +23,6 @@ class ArmazenamentoSerializerTests(TestCase):
         )
         self.alimento = Alimento.objects.create(
             nome='Arroz',
-            descricao='Arroz branco',
             categoria=self.categoria,
         )
         self.data_validade = (timezone.now().date() + timedelta(days=7)).isoformat()
@@ -63,12 +64,15 @@ class ArmazenamentoSerializerTests(TestCase):
         self.assertIn('quantidade_inicial', serializer.errors)
 
     def test_data_validade_no_passado_e_rejeitada(self):
+
+        data_passado = (timezone.localdate() - timedelta(days=2)).isoformat()
+
         serializer = ArmazenamentoSerializer(data={
             'alimento': str(self.alimento.id),
             'casa': str(self.casa.id),
             'quantidade_inicial': '2.00',
             'unidade': 'kg',
-            'data_validade': (timezone.now().date() - timedelta(days=1)).isoformat(),
+            'data_validade': data_passado,
             'compartimento': 'despensa',
         })
 
@@ -88,7 +92,6 @@ class HistoricoRemocaoSerializerTests(TestCase):
         )
         self.alimento = Alimento.objects.create(
             nome='Feijao',
-            descricao='Feijao carioca',
             categoria=self.categoria,
         )
         self.usuario_contexto = User.objects.create_user(

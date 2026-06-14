@@ -1,5 +1,7 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from django.utils import timezone
+from datetime import date
 
 from apps.alimentos.models import Alimento
 from apps.usuarios.models import Casa, User
@@ -40,11 +42,18 @@ class ArmazenamentoSerializer(serializers.ModelSerializer):
         data_validade = attrs.get('data_validade', getattr(instance, 'data_validade', None))
         compartimento = attrs.get('compartimento', getattr(instance, 'compartimento', None))
 
-        # Validações delegam estritamente para ArmazenamentoValidator
+        # se por algum motivo o dado ainda for str, convertemos. Caso contrário, usamos direto.
+        if isinstance(data_validade, str):
+            data_validade = date.fromisoformat(data_validade)
+            
+        # compara usando o fuso horário correto do Django (localdate)
+        if data_validade and data_validade < timezone.localdate():
+            raise serializers.ValidationError({'data_validade': 'Data de validade não pode ser no passado.'})
+
         if quantidade_inicial is not None and compartimento is not None:
             try:
                 ArmazenamentoValidator.validar_criacao(
-                    quantidade_inicial=quantidade_inicial,
+                    quantidade_inicial=float(quantidade_inicial),
                     data_validade=data_validade,
                     compartimento=compartimento,
                 )
@@ -52,9 +61,9 @@ class ArmazenamentoSerializer(serializers.ModelSerializer):
                 errors = {}
                 for msg in exc.messages:
                     msg_lower = msg.lower()
-                    if "quantidade inicial" in msg_lower:
+                    if "quantidade" in msg_lower:
                         errors['quantidade_inicial'] = msg
-                    elif "data de validade" in msg_lower:
+                    elif "validade" in msg_lower or "passado" in msg_lower:
                         errors['data_validade'] = msg
                     else:
                         errors['non_field_errors'] = msg
@@ -87,7 +96,7 @@ class HistoricoRemocaoSerializer(serializers.ModelSerializer):
     quantidade = serializers.DecimalField(source='quantidade_removida', max_digits=10, decimal_places=2)
     removido_quando = serializers.DateTimeField(source='data_remocao', read_only=True)
     
-    # Mantidos internamente para o método create encontrar o contexto, se enviado
+    # Campos de escrita para aceitar os IDs relacionados, mas não os expõe na resposta
     alimento = serializers.PrimaryKeyRelatedField(queryset=Alimento.objects.all(), write_only=True, required=False)
     casa = serializers.PrimaryKeyRelatedField(queryset=Casa.objects.all(), write_only=True, required=False)
     usuario = serializers.PrimaryKeyRelatedField(queryset=User.objects.all(), write_only=True, required=False, allow_null=True)
@@ -99,12 +108,11 @@ class HistoricoRemocaoSerializer(serializers.ModelSerializer):
             'tipo_remocao',
             'quantidade',
             'removido_quando',
-            'alimento',  # Permite a entrada no POST, mas some na resposta
+            'alimento',  
             'casa',
             'usuario',
         ]
 
-    # CORRIGIDO: O nome do método deve bater com a propriedade exposta ('quantidade')
     def validate_quantidade(self, value):
         if value <= 0:
             raise serializers.ValidationError('Quantidade removida deve ser maior que zero.')
