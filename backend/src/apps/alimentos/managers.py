@@ -1,4 +1,5 @@
 from django.db import models
+from apps.alimentos.models import Alimento
 
 
 class AlimentoManager(models.Manager):
@@ -8,12 +9,26 @@ class AlimentoManager(models.Manager):
 
     def buscar_por_nome(self, nome):
         return self.filter(nome__icontains=nome)
+    
+    def todos_os_nomes(self):
+        return self.values_list("nome", flat=True)
+    
+    def categoria_do_alimento(self, nome):
+        try:
+            alimento = self.get(nome=nome)
+            return alimento.categoria
+        except self.model.DoesNotExist:
+            return None
 
 
 class CategoriaManager(models.Manager):
 
+    def por_nome(self, nome):
+        return self.filter(nome__icontains=nome)
+    def todos_os_nomes(self):
+        return self.values_list("nome", flat=True)
+
     def buscar_categoria(self, nome_alimento):
-        from apps.alimentos.models import Alimento
 
         alimento = Alimento.objects.filter(nome__icontains=nome_alimento).first()
         if alimento:
@@ -27,3 +42,6 @@ class CategoriaManager(models.Manager):
 
         categoria = self.get(id=categoria_id)
         return getattr(categoria, f'dias_{compartimento}')
+    
+
+
