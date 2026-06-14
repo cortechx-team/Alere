@@ -31,7 +31,6 @@ class ArmazenamentoValidadeAPITestCase(APITestCase):
         
         self.alimento = Alimento.objects.create(
             nome='Arroz',
-            descricao='Arroz branco',
             categoria=self.categoria,
         )
         

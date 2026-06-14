@@ -24,9 +24,9 @@ class ArmazenamentoManagerTests(TestCase):
             )
             # Injeta o Alimento Fictício exigido pelo Armazenamento
             cursor.execute(
-                "INSERT INTO alimentos_alimento (id, nome, descricao, categoria_id) "
-                "VALUES (%s, %s, %s, %s)",
-                [cls.alimento_uuid, "Alimento Fictício", "", cls.categoria_uuid]
+                "INSERT INTO alimentos_alimento (id, nome, categoria_id) "
+                "VALUES (%s, %s, %s)",
+                [cls.alimento_uuid, "Alimento Fictício", cls.categoria_uuid]
             )
 
     def setUp(self):
@@ -119,9 +119,9 @@ class HistoricoRemocaoManagerTests(TestCase):
                 [cls.categoria_uuid, "Categoria Teste", -1, -1, -1]
             )
             cursor.execute(
-                "INSERT INTO alimentos_alimento (id, nome, descricao, categoria_id) "
-                "VALUES (%s, %s, %s, %s)",
-                [cls.alimento_uuid, "Alimento Fictício", "", cls.categoria_uuid]
+                "INSERT INTO alimentos_alimento (id, nome, categoria_id) "
+                "VALUES (%s, %s, %s)",
+                [cls.alimento_uuid, "Alimento Fictício", cls.categoria_uuid]
             )
 
     def setUp(self):

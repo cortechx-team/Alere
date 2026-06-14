@@ -23,7 +23,6 @@ class ArmazenamentoSerializerTests(TestCase):
         )
         self.alimento = Alimento.objects.create(
             nome='Arroz',
-            descricao='Arroz branco',
             categoria=self.categoria,
         )
         self.data_validade = (timezone.now().date() + timedelta(days=7)).isoformat()
@@ -93,7 +92,6 @@ class HistoricoRemocaoSerializerTests(TestCase):
         )
         self.alimento = Alimento.objects.create(
             nome='Feijao',
-            descricao='Feijao carioca',
             categoria=self.categoria,
         )
         self.usuario_contexto = User.objects.create_user(
