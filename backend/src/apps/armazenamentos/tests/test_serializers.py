@@ -78,6 +78,7 @@ class ArmazenamentoSerializerTests(TestCase):
         })
 
         self.assertFalse(serializer.is_valid())
+        # Agora o serializer mapeia corretamente para a chave do campo
         self.assertIn('data_validade', serializer.errors)
 
 
