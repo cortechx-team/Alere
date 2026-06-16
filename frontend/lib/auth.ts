@@ -32,17 +32,3 @@ export function logout() {
 export function getToken() {
   return Cookies.get("access_token")
 }
-
-export async function getCurrentUser() {
-  const token = Cookies.get("access_token");
-
-  if (!token) {
-    return null;
-  }
-
-  return apiFetch("/auth/me/", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-}
