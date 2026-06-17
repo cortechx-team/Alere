@@ -57,7 +57,6 @@ class NotaFiscalOCRService:
                         "id": alimento_db.id,  # UUID ou ID para o front enviar de volta depois
                         "nome": alimento_db.nome,
                     },
-                    "match_confiavel": True
                 })
             else:
                 # Se o score for baixo, ignora a sugestão, e passa para a próxima linha. 

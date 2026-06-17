@@ -74,13 +74,12 @@ class NotaFiscalOCRServiceTestCase(TestCase):
                 self.assertEqual(resultado, esperado)
 
     def test_sugerir_itens_match_confiavel(self):
-        """Garante que termos parecidos com a TACO retornem match_confiavel=True e o ID correto."""
+        """Garante que termos parecidos com a TACO retornem o ID correto."""
         resultado_ocr = ["0,59KG PATINHO MOIDO KG"]
         
         sugestoes = self.service.sugerir_itens_para_revisao(resultado_ocr)
         
         self.assertEqual(len(sugestoes), 1)
-        self.assertTrue(sugestoes[0]["match_confiavel"])
         self.assertEqual(sugestoes[0]["alimento_sugerido"]["id"], self.alimento_patinho.id)
         self.assertEqual(sugestoes[0]["alimento_sugerido"]["nome"], self.alimento_patinho.nome) 
         self.assertEqual(sugestoes[0]["quantidade"], 0.59)
