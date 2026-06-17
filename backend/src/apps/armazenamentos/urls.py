@@ -9,4 +9,5 @@ urlpatterns = [
     path('armazenamentos/<uuid:pk>/mover/', views.ArmazenamentoMoverView.as_view(), name='armazenamento-mover'),
     path('armazenamentos/<uuid:pk>/remover/', views.ArmazenamentoRemoverView.as_view(), name='armazenamento-remover'),
     path('historico/', views.HistoricoRemocaoListView.as_view(), name='historico-remocao-list'),
+    path('processar-ocr/', views.ArmazenamentoProcessarOCRView.as_view(), name='armazenamento-processar-ocr'),
 ]
