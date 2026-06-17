@@ -30,6 +30,19 @@ class User(AbstractUser):
         related_name='usuarios',
     )
     is_admin = models.BooleanField(default=False)
+    dia_compras = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        choices=[
+            (0, 'Segunda-feira'),
+            (1, 'Terça-feira'),
+            (2, 'Quarta-feira'),
+            (3, 'Quinta-feira'),
+            (4, 'Sexta-feira'),
+            (5, 'Sábado'),
+            (6, 'Domingo'),
+        ],
+    )
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['nome_completo']
