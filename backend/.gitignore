@@ -22,3 +22,6 @@ media/
 # Sistema operacional
 .DS_Store
 Thumbs.db
+
+# results de testes de processamento de imagens
+src/apps/armazenamentos/tests/fixtures/results/
