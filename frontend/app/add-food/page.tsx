@@ -1,115 +1,128 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { apiFetch } from "@/lib/api";
+
+type Modo = "selecao" | "manual" | "ocr";
+type Compartimento = "geladeira" | "freezer" | "despensa";
+
+interface Alimento {
+  id: string;
+  nome: string;
+  categoria: string;
+}
 
 export default function AddFoodPage() {
-  const [modo, setModo] = useState<"selecao" | "manual" | "ocr">("selecao");
+  const router = useRouter();
+  const [modo, setModo] = useState<Modo>("selecao");
+  const [loading, setLoading] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
 
-  // Categorias baseadas no documento
-  const categorias = [
-    "Laticínios",
-    "Carnes",
-    "Legumes",
-    "Frutas",
-    "Bebidas",
-    "Outros",
-  ];
+  const [alimentos, setAlimentos] = useState<Alimento[]>([]);
+  const [loadingAlimentos, setLoadingAlimentos] = useState(true);
+  const [busca, setBusca] = useState("");
 
-  const [categoriaSelecionada, setCategoriaSelecionada] = useState("Laticínios");
-  const [hubSelecionado, setHubSelecionado] = useState("Geladeira");
+  const [alimentoSelecionado, setAlimentoSelecionado] = useState<string>("");
+  const [quantidade, setQuantidade] = useState("");
+  const [unidade, setUnidade] = useState("kg");
+  const [compartimento, setCompartimento] = useState<Compartimento>("geladeira");
+  const [dataValidade, setDataValidade] = useState("");
 
-  // Dados mockados simulando o OCR do PDF (Página 5 e 6)
-  const itensOCR = [
-    {
-      id: 1,
-      nome: "Leite Integral 1L",
-      categoria: "Laticínios",
-      validade: "Validade: 7 dias",
-    },
-    {
-      id: 2,
-      nome: "Banana Prata 1kg",
-      categoria: "Frutas",
-      validade: "Validade: 5 dias",
-    },
-    {
-      id: 3,
-      nome: "Pão de Forma",
-      categoria: "Outros",
-      validade: "Validade: 10 dias",
-    },
-  ];
+  useEffect(() => {
+    async function fetchAlimentos() {
+      try {
+        const data = await apiFetch("/api/alimentos/");
+        setAlimentos(data);
+        if (data.length > 0) setAlimentoSelecionado(data[0].id);
+      } catch (e: any) {
+        setErro("Erro ao buscar alimentos.");
+      } finally {
+        setLoadingAlimentos(false);
+      }
+    }
+    fetchAlimentos();
+  }, []);
+
+  const alimentosFiltrados = alimentos.filter((a) =>
+    a.nome.toLowerCase().includes(busca.toLowerCase())
+  );
+
+  async function handleAdicionar() {
+    if (!alimentoSelecionado) return setErro("Selecione um alimento.");
+    if (!quantidade || isNaN(Number(quantidade)) || Number(quantidade) <= 0)
+      return setErro("Informe uma quantidade válida.");
+
+    setErro(null);
+    setLoading(true);
+
+    try {
+      const payload: any = {
+        alimento: alimentoSelecionado,
+        quantidade_inicial: Number(quantidade),
+        unidade,
+        compartimento,
+      };
+      if (dataValidade) payload.data_validade = dataValidade;
+
+      await apiFetch("/api/armazenamentos/", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      router.push("/home");
+    } catch (e: any) {
+      setErro(typeof e === "object" ? JSON.stringify(e) : e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
-    // Configuração de fontes conforme o protótipo: DM Serif Display para títulos e Nunito para o corpo
     <div className="min-h-screen bg-[#FBF7F2] font-sans text-zinc-800 antialiased">
-      
-      {/* Cabeçalho Superior Dinâmico */}
+
       <header className="p-5 max-w-md mx-auto flex items-center gap-4">
-        {modo !== "selecao" && (
-          <button
-            onClick={() => setModo("selecao")}
-            className="text-[#6B4226] text-xl font-bold hover:opacity-70 transition p-1"
-            aria-label="Voltar"
-          >
-            ‹
-          </button>
-        )}
+        <button
+          onClick={() => {
+            if (modo !== "selecao") {
+              setModo("selecao");
+              setErro(null);
+            } else {
+              router.back();
+            }
+          }}
+          className="text-[#6B4226] text-xl font-bold hover:opacity-70 transition p-1"
+        >
+          ‹
+        </button>
         <div>
-          <h1 className="text-2xl font-serif font-bold text-[#6B4226]">
-            Adicionar alimento
-          </h1>
-          {modo === "selecao" && (
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Como deseja cadastrar?
-            </p>
-          )}
+          <h1 className="text-2xl font-serif font-bold text-[#6B4226]">Adicionar alimento</h1>
+          {modo === "selecao" && <p className="text-xs text-zinc-500 mt-0.5">Como deseja cadastrar?</p>}
         </div>
       </header>
 
-      {/* Conteúdo Principal (Container Mobile-First) */}
       <main className="px-5 pb-10 max-w-md mx-auto">
-        
-        {/* 1. MODO SELEÇÃO (Tela Inicial de Adição) */}
+
+        {/* SELEÇÃO */}
         {modo === "selecao" && (
           <div className="space-y-4 mt-2">
-            {/* Opção: Escanear Nota Fiscal */}
-            <button
-              onClick={() => setModo("ocr")}
-              className="w-full bg-white rounded-2xl p-5 text-left border border-zinc-100 shadow-sm hover:shadow-md transition duration-200 flex items-center justify-between group"
-            >
+            <button onClick={() => setModo("ocr")} className="w-full bg-white rounded-2xl p-5 text-left border border-zinc-100 shadow-sm hover:shadow-md transition flex items-center justify-between group">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-[#FBF7F2] flex items-center justify-center text-xl text-[#6B7F3A]">
-                  📷
-                </div>
+                <div className="w-12 h-12 rounded-xl bg-[#FBF7F2] flex items-center justify-center text-xl">📷</div>
                 <div>
-                  <h2 className="font-serif font-bold text-base text-[#6B4226]">
-                    Escanear nota fiscal
-                  </h2>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    Tire uma foto para listar e cadastrar vários itens
-                  </p>
+                  <h2 className="font-serif font-bold text-base text-[#6B4226]">Escanear nota fiscal</h2>
+                  <p className="text-xs text-zinc-400 mt-0.5">Tire uma foto para cadastrar vários itens</p>
                 </div>
               </div>
               <span className="text-zinc-300 group-hover:translate-x-1 transition-transform text-lg">›</span>
             </button>
 
-            {/* Opção: Cadastro Manual */}
-            <button
-              onClick={() => setModo("manual")}
-              className="w-full bg-white rounded-2xl p-5 text-left border border-zinc-100 shadow-sm hover:shadow-md transition duration-200 flex items-center justify-between group"
-            >
+            <button onClick={() => setModo("manual")} className="w-full bg-white rounded-2xl p-5 text-left border border-zinc-100 shadow-sm hover:shadow-md transition flex items-center justify-between group">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-[#FBF7F2] flex items-center justify-center text-xl text-[#6B4226]">
-                  ✍️
-                </div>
+                <div className="w-12 h-12 rounded-xl bg-[#FBF7F2] flex items-center justify-center text-xl">✍️</div>
                 <div>
-                  <h2 className="font-serif font-bold text-base text-[#6B4226]">
-                    Cadastro manual
-                  </h2>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    Insira as informações do alimento manualmente
-                  </p>
+                  <h2 className="font-serif font-bold text-base text-[#6B4226]">Cadastro manual</h2>
+                  <p className="text-xs text-zinc-400 mt-0.5">Selecione o alimento e informe os dados</p>
                 </div>
               </div>
               <span className="text-zinc-300 group-hover:translate-x-1 transition-transform text-lg">›</span>
@@ -117,189 +130,129 @@ export default function AddFoodPage() {
           </div>
         )}
 
-        {/* 2. MODO MANUAL (Formulário Estruturado) */}
+        {/* MANUAL */}
         {modo === "manual" && (
-          <form className="bg-white rounded-3xl p-6 border border-zinc-100 shadow-sm space-y-5 mt-2">
-            
-            {/* Campo: Nome */}
+          <div className="bg-white rounded-3xl p-6 border border-zinc-100 shadow-sm space-y-5 mt-2">
+
+            {erro && (
+              <div className="bg-red-50 border border-red-100 rounded-xl p-3 text-xs text-red-600 font-medium">{erro}</div>
+            )}
+
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
-                Nome do alimento
-              </label>
+              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Alimento</label>
               <input
                 type="text"
-                placeholder="Ex: Queijo Minas, Frango..."
-                className="w-full bg-[#FBF7F2] border border-transparent focus:border-zinc-200 focus:bg-white rounded-xl p-3 text-sm outline-none transition"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar alimento..."
+                className="w-full bg-[#FBF7F2] border border-transparent focus:border-zinc-200 focus:bg-white rounded-xl p-3 text-sm outline-none transition mb-2"
               />
-            </div>
-
-            {/* Campo: Quantidade */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
-                Quantidade
-              </label>
-              <input
-                type="text"
-                placeholder="Ex: 500g, 2 unidades..."
-                className="w-full bg-[#FBF7F2] border border-transparent focus:border-zinc-200 focus:bg-white rounded-xl p-3 text-sm outline-none transition"
-              />
-            </div>
-
-            {/* Campo: Categoria (Chips) */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">
-                Categoria
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {categorias.map((categoria) => {
-                  const isSelected = categoriaSelecionada === categoria;
-                  return (
+              {loadingAlimentos ? (
+                <p className="text-xs text-zinc-400">Carregando alimentos...</p>
+              ) : alimentosFiltrados.length === 0 ? (
+                <p className="text-xs text-zinc-400">Nenhum alimento encontrado.</p>
+              ) : (
+                <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto">
+                  {alimentosFiltrados.map((a) => (
                     <button
-                      key={categoria}
+                      key={a.id}
                       type="button"
-                      onClick={() => setCategoriaSelecionada(categoria)}
+                      onClick={() => setAlimentoSelecionado(a.id)}
                       className={`px-4 py-1.5 rounded-full text-xs font-medium border transition ${
-                        isSelected
+                        alimentoSelecionado === a.id
                           ? "bg-[#6B7F3A] text-white border-[#6B7F3A] shadow-sm"
                           : "bg-white text-zinc-600 border-zinc-200 hover:border-zinc-300"
                       }`}
                     >
-                      {categoria}
+                      {a.nome}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Quantidade</label>
+                <input
+                  type="number"
+                  value={quantidade}
+                  onChange={(e) => setQuantidade(e.target.value)}
+                  placeholder="Ex: 1.5"
+                  min="0"
+                  className="w-full bg-[#FBF7F2] border border-transparent focus:border-zinc-200 focus:bg-white rounded-xl p-3 text-sm outline-none transition"
+                />
+              </div>
+              <div className="w-28">
+                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Unidade</label>
+                <select
+                  value={unidade}
+                  onChange={(e) => setUnidade(e.target.value)}
+                  className="w-full bg-[#FBF7F2] border border-transparent focus:border-zinc-200 focus:bg-white rounded-xl p-3 text-sm outline-none transition"
+                >
+                  {["kg", "g", "litros", "ml", "unidades", "pacotes"].map((u) => (
+                    <option key={u} value={u}>{u}</option>
+                  ))}
+                </select>
               </div>
             </div>
 
-            {/* Campo: Hub de Armazenamento (Mutuamente Exclusivos) */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">
-                Hub de armazenamento
-              </label>
+              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Compartimento</label>
               <div className="grid grid-cols-3 gap-1 bg-[#FBF7F2] p-1 rounded-xl border border-zinc-100">
-                {["Geladeira", "Congelador", "Despensa"].map((hub) => {
-                  const isSelected = hubSelecionado === hub;
-                  return (
-                    <button
-                      key={hub}
-                      type="button"
-                      onClick={() => setHubSelecionado(hub)}
-                      className={`py-2.5 rounded-lg text-xs font-semibold transition ${
-                        isSelected
-                          ? "bg-white text-[#6B4226] shadow-sm"
-                          : "text-zinc-400 hover:text-zinc-600"
-                      }`}
-                    >
-                      {hub}
-                    </button>
-                  );
-                })}
+                {([
+                  { key: "geladeira", label: "Geladeira" },
+                  { key: "freezer", label: "Congelador" },
+                  { key: "despensa", label: "Despensa" },
+                ] as { key: Compartimento; label: string }[]).map(({ key, label }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCompartimento(key)}
+                    className={`py-2.5 rounded-lg text-xs font-semibold transition ${
+                      compartimento === key ? "bg-white text-[#6B4226] shadow-sm" : "text-zinc-400 hover:text-zinc-600"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Campo: Validade Estimada com Edição Manual */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
-                Validade estimada
+                Validade <span className="normal-case font-normal">(opcional — calculada automaticamente)</span>
               </label>
-              <div className="relative">
-                <input
-                  type="date"
-                  className="w-full bg-[#FBF7F2] border border-transparent focus:border-zinc-200 focus:bg-white rounded-xl p-3 text-sm outline-none transition text-zinc-700 font-medium"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] bg-[#6B7F3A]/10 text-[#6B7F3A] px-2 py-0.5 rounded font-semibold pointer-events-none">
-                  Sugerido
-                </span>
-              </div>
+              <input
+                type="date"
+                value={dataValidade}
+                onChange={(e) => setDataValidade(e.target.value)}
+                className="w-full bg-[#FBF7F2] border border-transparent focus:border-zinc-200 focus:bg-white rounded-xl p-3 text-sm outline-none transition text-zinc-700 font-medium"
+              />
             </div>
 
-            {/* Botão de Envio Manual (Marrom Café) */}
             <button
               type="button"
-              className="w-full bg-[#6B4226] text-white py-3.5 rounded-xl font-bold text-sm shadow-sm hover:opacity-95 transition mt-2 active:scale-[0.99]"
+              onClick={handleAdicionar}
+              disabled={loading || loadingAlimentos}
+              className="w-full bg-[#6B4226] text-white py-3.5 rounded-xl font-bold text-sm shadow-sm hover:opacity-95 transition mt-2 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              Adicionar alimento
+              {loading ? "Adicionando..." : "Adicionar ao armazenamento"}
             </button>
-
-          </form>
+          </div>
         )}
 
-        {/* 3. MODO OCR / ESCANEAR (Zona de Upload + Captura) */}
+        {/* OCR */}
         {modo === "ocr" && (
           <div className="space-y-4 mt-2">
-            
-            {/* Zona Dropzone / Upload da Imagem */}
             <div className="bg-white rounded-3xl p-6 border border-zinc-100 shadow-sm">
               <label className="border-2 border-dashed border-zinc-200 hover:border-[#6B7F3A]/40 rounded-2xl p-8 text-center flex flex-col items-center justify-center cursor-pointer transition bg-[#FBF7F2]/50">
-                <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-sm text-xl mb-3">
-                  📷
-                </div>
-                <p className="text-sm font-serif font-bold text-[#6B4226]">
-                  Toque para tirar foto
-                </p>
-                <p className="text-xs text-zinc-400 mt-1">
-                  ou arraste sua imagem aqui
-                </p>
+                <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-sm text-xl mb-3">📷</div>
+                <p className="text-sm font-serif font-bold text-[#6B4226]">Toque para tirar foto</p>
+                <p className="text-xs text-zinc-400 mt-1">ou arraste sua imagem aqui</p>
                 <input type="file" accept="image/*" className="hidden" />
               </label>
             </div>
-
-            {/* Lista de Resultados Identificados */}
-            <div className="bg-white rounded-3xl p-6 border border-zinc-100 shadow-sm">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-serif font-bold text-[#6B4226]">
-                  Itens detectados
-                </h3>
-                <span className="text-[10px] text-zinc-400 font-bold bg-[#FBF7F2] px-2 py-0.5 rounded-full">
-                  {itensOCR.length} encontrados
-                </span>
-              </div>
-
-              <div className="space-y-2.5">
-                {itensOCR.map((item) => (
-                  <div
-                    key={item.id}
-                    className="border border-zinc-100 bg-[#FBF7F2]/30 rounded-xl p-3.5 flex items-center justify-between group hover:bg-white hover:border-zinc-200 transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      {/* Checkbox Customizado em Tons do App */}
-                      <input
-                        type="checkbox"
-                        defaultChecked
-                        className="w-4 h-4 rounded text-[#6B7F3A] border-zinc-300 focus:ring-[#6B7F3A] accent-[#6B7F3A] cursor-pointer"
-                      />
-                      <div>
-                        <p className="text-xs font-semibold text-zinc-800">
-                          {item.nome}
-                        </p>
-                        <p className="text-[10px] text-zinc-400 mt-0.5">
-                          {item.categoria}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-[#6B7F3A] font-semibold bg-[#6B7F3A]/5 px-2 py-0.5 rounded">
-                        {item.validade}
-                      </span>
-                      {/* Ícone de Edição Rápida */}
-                      <button type="button" className="text-zinc-300 hover:text-zinc-500 p-1 text-sm">
-                        ✎
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Botão de Confirmação em Lote (Verde Oliva como no Protótipo) */}
-              <button
-                type="button"
-                className="w-full mt-5 bg-[#6B7F3A] text-white py-3.5 rounded-xl font-bold text-sm shadow-sm hover:opacity-95 transition active:scale-[0.99]"
-              >
-                Adicionar lista
-              </button>
-            </div>
-
           </div>
         )}
 

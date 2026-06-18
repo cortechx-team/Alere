@@ -6,6 +6,10 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import RegistroSerializer, LoginSerializer
 from .validators import validar_email_unico, validar_credenciais
+from .models import Casa
+from .serializers import RegistroSerializer, LoginSerializer
+from .validators import validar_email_unico, validar_credenciais
+
 
 
 @api_view(['POST'])
@@ -53,3 +57,33 @@ def me(request):
         'nome_completo': request.user.nome_completo,
         'email': request.user.email,
     }, status=status.HTTP_200_OK)
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def criar_casa(request):
+    nome = request.data.get('nome')
+    if not nome:
+        return Response({'erro': 'Nome da casa é obrigatório.'}, status=status.HTTP_400_BAD_REQUEST)
+    
+    casa = Casa.objects.create(nome=nome)
+    request.user.casa = casa
+    request.user.save(update_fields=['casa'])
+    
+    return Response({'id': str(casa.id), 'nome': casa.nome}, status=status.HTTP_201_CREATED)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def entrar_casa(request):
+    casa_id = request.data.get('casa_id')
+    if not casa_id:
+        return Response({'erro': 'casa_id é obrigatório.'}, status=status.HTTP_400_BAD_REQUEST)
+    
+    try:
+        casa = Casa.objects.get(id=casa_id)
+    except Casa.DoesNotExist:
+        return Response({'erro': 'Casa não encontrada.'}, status=status.HTTP_404_NOT_FOUND)
+    
+    request.user.casa = casa
+    request.user.save(update_fields=['casa'])
+    
+    return Response({'id': str(casa.id), 'nome': casa.nome}, status=status.HTTP_200_OK)

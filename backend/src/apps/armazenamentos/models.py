@@ -1,6 +1,7 @@
 from django.db import models
 import uuid
 from enum import Enum
+from .managers import ArmazenamentoManager, HistoricoRemocaoManager
 
 
 class Armazenamento(models.Model):
@@ -14,6 +15,8 @@ class Armazenamento(models.Model):
     compartimento = models.CharField(choices=[('geladeira', 'Geladeira'), ('freezer', 'Freezer'), ('despensa', 'Despensa')], max_length=20)
     casa = models.ForeignKey('usuarios.Casa', on_delete=models.CASCADE) # registrar a qual casa o armazenamento pertence
 
+    objects = ArmazenamentoManager
+    
     def __str__(self):
         return f"{self.alimento.nome} - {self.quantidade_restante} {self.unidade} restante(s) em {self.compartimento}"
     
@@ -28,6 +31,8 @@ class HistoricoRemocao(models.Model):
     quantidade_removida = models.DecimalField(max_digits=8, decimal_places=2)
     tipo_remocao = models.CharField(choices=[(TipoRemocao.USADO.value, 'Usado'), (TipoRemocao.DESCARTADO.value, 'Descartado')], max_length=20)
     data_remocao = models.DateField(auto_now_add=True)
+
+    objects = HistoricoRemocaoManager
 
     def __str__(self):
         return f"{self.usuario.username} - {self.quantidade_removida} ({self.tipo_remocao})"

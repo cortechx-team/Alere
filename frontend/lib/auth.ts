@@ -12,10 +12,10 @@ export async function login(email: string, senha: string) {
   const data = await apiFetch("/auth/login/", {
     method: "POST",
     body: JSON.stringify({ email, senha }),
-  })
-  Cookies.set("access_token", data.access, { expires: 1 })
-  Cookies.set("refresh_token", data.refresh, { expires: 7 })
-  return data
+  });
+  Cookies.set("access_token", data.access, { expires: 1 });
+  Cookies.set("refresh_token", data.refresh, { expires: 7 });
+  return data;
 }
 
 export async function getMe(token: string) {

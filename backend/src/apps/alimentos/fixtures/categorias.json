@@ -1,0 +1,8 @@
+[
+  {"model": "alimentos.categoria", "pk": "11111111-1111-1111-1111-111111111111", "fields": {"nome": "Laticínios", "dias_despensa": -1, "dias_geladeira": 7, "dias_congelador": 90}},
+  {"model": "alimentos.categoria", "pk": "22222222-2222-2222-2222-222222222222", "fields": {"nome": "Carnes", "dias_despensa": -1, "dias_geladeira": 3, "dias_congelador": 180}},
+  {"model": "alimentos.categoria", "pk": "33333333-3333-3333-3333-333333333333", "fields": {"nome": "Frutas", "dias_despensa": 5, "dias_geladeira": 10, "dias_congelador": 60}},
+  {"model": "alimentos.categoria", "pk": "44444444-4444-4444-4444-444444444444", "fields": {"nome": "Legumes", "dias_despensa": 4, "dias_geladeira": 7, "dias_congelador": 30}},
+  {"model": "alimentos.categoria", "pk": "55555555-5555-5555-5555-555555555555", "fields": {"nome": "Bebidas", "dias_despensa": 30, "dias_geladeira": 5, "dias_congelador": -1}},
+  {"model": "alimentos.categoria", "pk": "66666666-6666-6666-6666-666666666666", "fields": {"nome": "Outros", "dias_despensa": 15, "dias_geladeira": 5, "dias_congelador": 30}}
+]
