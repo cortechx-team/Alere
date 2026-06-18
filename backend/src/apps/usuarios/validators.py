@@ -33,3 +33,14 @@ def validar_usuario_pertence_casa(user, casa):
 def validar_usuario_sem_casa(user):
     if user.casa is not None:
         raise ValidationError('Você já pertence a uma casa.')
+    
+def validar_usuario_existe_por_email(email):
+    try:
+        return User.objects.get(email=email)
+    except User.DoesNotExist:
+        raise ValidationError('Nenhum usuário encontrado com este e-mail.')
+
+
+def validar_usuario_com_casa(user):
+    if user.casa is None:
+        raise ValidationError('Você não pertence a nenhuma casa.')  
