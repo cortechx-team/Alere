@@ -5,11 +5,9 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.db import IntegrityError
 
-from .serializers import RegistroSerializer, LoginSerializer
-from .validators import validar_credenciais
-
-from .serializers import CasaSerializer
-from .validators import validar_usuario_sem_casa
+from .serializers import RegistroSerializer, LoginSerializer, CasaSerializer, CalendarioSerializer
+from .validators import validar_credenciais, validar_usuario_sem_casa
+from .services import gerar_links_google_calendar
 
 
 @api_view(['POST'])
@@ -60,6 +58,7 @@ def me(request):
         'email': request.user.email,
     }, status=status.HTTP_200_OK)
 
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def criar_casa(request):
@@ -74,3 +73,19 @@ def criar_casa(request):
     request.user.save()
 
     return Response(CasaSerializer(casa).data, status=status.HTTP_201_CREATED)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def calendario(request):
+    serializer = CalendarioSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    dia_compras = serializer.validated_data['dia_compras']
+
+    request.user.dia_compras = dia_compras
+    request.user.save(update_fields=['dia_compras'])
+
+    links = gerar_links_google_calendar(dia_compras)
+
+    return Response(links, status=status.HTTP_200_OK)

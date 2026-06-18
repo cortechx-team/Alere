@@ -27,3 +27,6 @@ class CasaSerializer(serializers.ModelSerializer):
         model = Casa
         fields = ['id', 'nome']
         read_only_fields = ['id']
+
+class CalendarioSerializer(serializers.Serializer):
+    dia_compras = serializers.IntegerField(min_value=0, max_value=6)
