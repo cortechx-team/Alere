@@ -1,14 +1,16 @@
-from datetime import date, timedelta  # <-- CORRIGIDO: Importado timedelta
+from datetime import date, timedelta  
 from django.contrib.auth import get_user_model
-from django.utils import timezone  # <-- CORRIGIDO: Importado timezone
+from django.utils import timezone  
 from django.urls import reverse
 from rest_framework import status
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.test import APITestCase
-
+from django.core.files.uploadedfile import SimpleUploadedFile
 from apps.alimentos.models import Alimento, Categoria
 from apps.armazenamentos.models import Armazenamento, HistoricoRemocao, TipoRemocao
 from apps.armazenamentos.serializers import ArmazenamentoSerializer, HistoricoRemocaoSerializer
 from apps.usuarios.models import Casa, User
+from unittest.mock import patch
 
 User = get_user_model()
 
@@ -96,3 +98,62 @@ class ArmazenamentoValidadeAPITestCase(APITestCase):
         
         self.assertEqual(self.armazenamento.compartimento, "congelador")
         self.assertNotEqual(self.armazenamento.data_validade, date(2026, 6, 20))
+
+# testes para a rota de processamento de OCR, garantindo que o upload de imagem e a extração de dados funcionem corretamente, incluindo validação de tamanho e tipo de arquivo.
+class ArmazenamentoOCROnlyAPITestCase(APITestCase):
+
+    def setUp(self):
+        self.casa = Casa.objects.create(nome='Casa Teste')
+        self.user = User.objects.create_user(password="password123", email="ocr_teste@gmail.com")
+        self.user.casa = self.casa
+        self.user.save()
+        self.client.force_authenticate(user=self.user)
+
+        self.categoria = Categoria.objects.create(nome='Categoria Teste')
+        self.alimento = Alimento.objects.create(nome='Arroz', categoria=self.categoria)
+    
+        self.ocr_url = reverse('armazenamento-processar-ocr')
+
+    @patch('apps.armazenamentos.views.NotaFiscalOCRService.sugerir_itens_para_revisao')
+    @patch('apps.armazenamentos.views.ImageProcessingService.pipeline_processamento_imagens')
+    @patch('apps.armazenamentos.views.NotaFiscalOCRService.extrair_linhas_com_easyocr')
+    def test_processar_nota_ocr_sucesso(self, mock_easyocr, mock_opencv, mock_rapidfuzz):
+        """Simula o upload de imagem mockando o OpenCV e o EasyOCR."""
+        mock_opencv.return_value = b"bytes_processados"
+        mock_easyocr.return_value = ["ARLOZ DE TESTE 5KG"]
+        mock_rapidfuzz.return_value = [{
+            "nome_original_nota": "ARLOZ DE TESTE 5KG",
+            "quantidade": 5.0,
+            "unidade": "un",
+            "score": 85.0,
+            "alimento_sugerido": {
+                "id": self.alimento.id, 
+                "nome": self.alimento.nome
+            }
+        }]
+
+        imagem_fake = SimpleUploadedFile(
+            name='cupom.jpg',
+            content=b'fake_binary_data',
+            content_type='image/jpeg'
+        )
+
+        response = self.client.post(self.ocr_url, data={'file': imagem_fake}, format='multipart')
+        
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data['success'])
+        self.assertEqual(response.data['matches'][0]['alimento_sugerido']['nome'], 'Arroz')
+
+    def test_processar_nota_ocr_tamanho_excedido(self):
+        """Garante que o ImagemNotaValidator barra arquivos maiores que 10MB."""
+        imagem_gigante = SimpleUploadedFile(
+            name='foto_enorme.png',
+            content=b'0' * (11 * 1024 * 1024),
+            content_type='image/png'
+        )
+
+        # Agora a View responde um HTTP 400 em vez de estourar a exceção na execução do teste
+        response = self.client.post(self.ocr_url, data={'file': imagem_gigante}, format='multipart')
+        
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('file', response.data)

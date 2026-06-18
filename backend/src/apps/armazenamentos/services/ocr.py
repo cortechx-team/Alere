@@ -1,10 +1,60 @@
 import re
+import cv2
 from rapidfuzz import process, fuzz
 from apps.alimentos.models import Alimento
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework.exceptions import ValidationError as DRFValidationError, ParseError
+from apps.armazenamentos.validators import ImagemNotaValidator
+from apps.armazenamentos.services.image_processing import ImageProcessingService
 
 class NotaFiscalOCRService:
     def __init__(self):
-        self.alimentos_db = Alimento.objects.all()
+        self.alimentos_db = Alimento.objects.all() 
+
+    def executar_pipeline_completo(self, arquivo_imagem) -> list[dict]:
+        # Orquestrador do processo completo: validação, processamento de imagem, OCR e sugestão de itens
+
+        try:
+            # 1. Executa a validação nativa do Django (Tamanho e Tipo de arquivo)
+            ImagemNotaValidator.validar_imagem_ocr(arquivo_imagem)
+
+            # 2. Leitura dos bytes do arquivo carregado
+            imagem_bytes = arquivo_imagem.read()
+
+            # 3. Executa o pipeline de visão computacional (OpenCV)
+            img_service = ImageProcessingService()
+            imagem_tratada_bytes = img_service.pipeline_processamento_imagens(imagem_bytes)
+
+            # 4. Executa a extração de texto (EasyOCR)
+            resultado_ocr_bruto = self.extrair_linhas_com_easyocr(imagem_tratada_bytes)
+
+            # 5. Processa os textos e faz a busca aproximada (RapidFuzz)
+            return self.sugerir_itens_para_revisao(resultado_ocr_bruto)
+
+        except DjangoValidationError as e:
+            # Se o validador do Django estourar erro, capturamos aqui e traduzimos para o DRF (HTTP 400)
+            mensagem = e.message_dict if hasattr(e, 'message_dict') else {'file': str(e)}
+            raise DRFValidationError(mensagem)
+            
+        except (cv2.error, ValueError, TypeError) as e:
+            raise ParseError(f"Falha no processamento ou conversão matemática da imagem: {str(e)}")
+            
+        except RuntimeError as e:
+            raise ParseError(f"Falha na execução do motor de OCR (EasyOCR): {str(e)}")
+
+
+    def extrair_linhas_com_easyocr(self, imagem_tratada_bytes: bytes) -> list[str]:
+        # Importação local do EasyOCR para evitar dependências pesadas em outros módulos
+        import easyocr
+        # Instancia o reader para português (carrega os pesos do modelo na memória)
+        reader = easyocr.Reader(['pt'], gpu=False) # Mude para gpu=True se tiver CUDA disponível
+        
+        # O EasyOCR lê diretamente os bytes da imagem tratados pelo OpenCV
+        resultado = reader.readtext(imagem_tratada_bytes, detail=0) 
+        
+        # Retorna a lista de strings (ex: ["ARROZ INTEGRAL 5KG", "FEIJAO PRETO 1KG"])
+        return resultado
+    
 
     def extrair_quantidade_e_unidade(self, texto_bruto: str) -> tuple:
         # Tenta extrair quantidade e unidade usando regex. Se falhar, retorna (1.0, 'un') como fallback.

@@ -1,5 +1,8 @@
+import cv2
+
 from django.shortcuts import get_object_or_404
 
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -8,7 +11,9 @@ from rest_framework.views import APIView
 
 from .models import Armazenamento, HistoricoRemocao
 from .serializers import ArmazenamentoSerializer, HistoricoRemocaoSerializer
-from .validators import ArmazenamentoValidator
+from .validators import ArmazenamentoValidator, ImagemNotaValidator
+from .services.image_processing import ImageProcessingService 
+from .services.ocr import NotaFiscalOCRService 
 
 
 class CasaAutenticadaMixin:
@@ -68,7 +73,7 @@ class ArmazenamentoDetailView(CasaAutenticadaMixin, APIView):
         armazenamento.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-# retas post para mover um item para outro compartimento e para remover uma quantidade de um item, registrando a remoção no histórico.
+# rota post para mover um item para outro compartimento e para remover uma quantidade de um item, registrando a remoção no histórico.
 class ArmazenamentoMoverView(CasaAutenticadaMixin, APIView):
     def post(self, request, pk):
         armazenamento = self.get_armazenamento(request, pk)
@@ -129,3 +134,19 @@ class HistoricoRemocaoListView(CasaAutenticadaMixin, APIView):
         queryset = HistoricoRemocao.objects.por_casa(casa.id).order_by('-data_remocao', '-id')
         serializer = HistoricoRemocaoSerializer(queryset, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+    
+# rota post para processar uma imagem de nota fiscal, extrair os dados usando OCR e sugerir correspondências com itens do armazenamento.
+class ArmazenamentoProcessarOCRView(CasaAutenticadaMixin, APIView):
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        self.get_casa(request)
+        arquivo_imagem = request.data.get('file')
+        
+        ocr_service = NotaFiscalOCRService()
+        sugestoes = ocr_service.executar_pipeline_completo(arquivo_imagem)
+
+        return Response({
+            "success": True,
+            "matches": sugestoes
+        }, status=status.HTTP_200_OK)
