@@ -44,3 +44,21 @@ class ArmazenamentoValidator:
             raise ValidationError("Compartimento não recomendado para essa categoria.")
 
         return data + timedelta(days=dias)
+    
+    from rest_framework.exceptions import ValidationError
+
+class ImagemNotaValidator:
+    X_MEGABYTES = 10
+    TAMANHO_MAXIMO = X_MEGABYTES * 1024 * 1024
+    FORMATOS_PERMITIDOS = ['image/jpeg', 'image/png']
+
+    @classmethod
+    def validar_imagem_ocr(cls, arquivo_imagem):
+        if not arquivo_imagem:
+            raise ValidationError('Nenhuma imagem foi enviada. Use o campo "file".')
+
+        if arquivo_imagem.content_type not in cls.FORMATOS_PERMITIDOS:
+            raise ValidationError('Formato de imagem não suportado. Envie apenas JPEG ou PNG.')
+
+        if arquivo_imagem.size > cls.TAMANHO_MAXIMO:
+            raise ValidationError(f'Imagem muito grande. O tamanho máximo permitido é {cls.X_MEGABYTES}MB.')
