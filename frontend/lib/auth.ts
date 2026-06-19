@@ -20,6 +20,7 @@ export async function login(email: string, senha: string) {
 
 export async function getMe(token: string) {
   return apiFetch("/auth/me/", {
+    method: "GET", 
     headers: { Authorization: `Bearer ${token}` },
   })
 }
