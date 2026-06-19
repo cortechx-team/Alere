@@ -30,3 +30,15 @@ class CasaSerializer(serializers.ModelSerializer):
 
 class CalendarioSerializer(serializers.Serializer):
     dia_compras = serializers.IntegerField(min_value=0, max_value=6)
+
+class AdicionarUsuarioSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PerfilSerializer(serializers.ModelSerializer):
+    casa = CasaSerializer(read_only=True)
+
+    class Meta:
+        model = User
+        fields = ['id', 'nome_completo', 'email', 'casa', 'is_admin', 'dia_compras']
+        read_only_fields = fields
