@@ -34,6 +34,8 @@ const LABEL: Record<string, string> = {
 
 export default function HomePage() {
   const router = useRouter();
+  
+  const [isMounted, setIsMounted] = useState(false);
   const [hubAtivo, setHubAtivo] = useState<Compartimento>("Todos");
   const [armazenamentos, setArmazenamentos] = useState<Armazenamento[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,12 +45,18 @@ export default function HomePage() {
   const [editLoading, setEditLoading] = useState(false);
 
   useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isMounted) return;
+    
     async function fetchDados() {
       setLoading(true);
       setErro(null);
       try {
         const params = hubAtivo !== "Todos" ? `?compartimento=${hubAtivo}` : "";
-        const data = await apiFetch(`/api/armazenamentos/${params}`);
+        const data = await apiFetch<Armazenamento[]>(`/api/armazenamentos/${params}`);
         setArmazenamentos(data);
       } catch (e: any) {
         setErro("Erro ao buscar armazenamentos.");
@@ -57,7 +65,7 @@ export default function HomePage() {
       }
     }
     fetchDados();
-  }, [hubAtivo]);
+  }, [hubAtivo, isMounted]);
 
   function handleLogout() {
     logout();
@@ -90,6 +98,10 @@ export default function HomePage() {
     }
   }
 
+  if (!isMounted) {
+    return <div className="min-h-screen bg-[#FBF7F2]" />;
+  }
+
   const urgentes = armazenamentos.filter(
     (a) => diasParaVencer(a.data_validade) <= 3
   ).length;
@@ -98,17 +110,39 @@ export default function HomePage() {
     <div className="min-h-screen w-full bg-[#FBF7F2] font-sans text-zinc-800 antialiased pb-28">
 
       <header className="bg-white/80 backdrop-blur-md sticky top-0 z-40 border-b border-zinc-100 px-5 py-4 w-full max-w-7xl mx-auto flex justify-between items-center md:rounded-b-2xl md:mt-2 md:shadow-sm">
-        <div>
+        
+        <div className="flex items-center gap-5">
           <h1 className="text-2xl font-serif font-bold text-[#6B4226] tracking-tight">Alere</h1>
+          
+          <div className="flex items-center gap-2 border-l border-zinc-100 pl-4">
+            {/* Botão Calendário com Tooltip */}
+            <Link 
+              href="/calendar" 
+              className="p-2.5 bg-[#FBF7F2] hover:bg-zinc-100 rounded-xl transition shadow-sm border border-zinc-100 flex items-center justify-center text-[#6B4226]"
+              title="Calendário"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="18" rx="4" />
+                <path strokeLinecap="round" d="M16 2v4M8 2v4M3 10h18" />
+              </svg>
+            </Link>
+
+            {/* Botão Configurações com Tooltip */}
+            <Link 
+              href="/settings" 
+              className="p-2.5 bg-[#FBF7F2] hover:bg-zinc-100 rounded-xl transition shadow-sm border border-zinc-100 flex items-center justify-center text-[#6B4226]"
+              title="Configurações"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </Link>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Link href="/calendar" className="p-2.5 bg-[#FBF7F2] hover:bg-zinc-100 rounded-xl transition shadow-sm border border-zinc-100 flex items-center justify-center text-[#6B4226]">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-              <rect x="3" y="4" width="18" height="18" rx="4" />
-              <path strokeLinecap="round" d="M16 2v4M8 2v4M3 10h18" />
-            </svg>
-          </Link>
-          <button onClick={handleLogout} className="p-2.5 bg-[#FBF7F2] hover:bg-red-50 rounded-xl transition shadow-sm border border-zinc-100 flex items-center justify-center text-zinc-400 hover:text-red-500">
+
+        <div>
+          <button onClick={handleLogout} className="p-2.5 bg-[#FBF7F2] hover:bg-red-50 rounded-xl transition shadow-sm border border-zinc-100 flex items-center justify-center text-zinc-400 hover:text-red-500" title="Sair da conta">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6a2 2 0 012 2v1" />
             </svg>
@@ -147,21 +181,19 @@ export default function HomePage() {
                 <button 
                   key={item.id} 
                   onClick={() => setAlimentoParaEditar(item)}
-                  className="block w-full text-left transition active:scale-[0.99]"
+                  className="block w-full text-left transition active:scale-[0.99] group"
+                  title="Clique para editar este item"
                 >
-                  {/* AJUSTE DO CARD: h-20 força altura rigorosamente idêntica em todos. items-center centraliza verticalmente */}
-                  <div className="bg-white rounded-2xl border border-zinc-100 shadow-sm px-4 h-20 hover:border-zinc-200 transition flex items-center justify-between overflow-hidden">
-                    {/* min-w-0 no container interno é crucial para permitir o funcionamento do truncate */}
+                  {/* Card com efeito de Hover Animado (Sombra, Borda e Elevação) */}
+                  <div className="bg-white rounded-2xl border border-zinc-100 shadow-sm px-4 h-20 hover:border-zinc-300 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ease-out flex items-center justify-between overflow-hidden">
                     <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                      <div className="w-11 h-11 bg-[#FBF7F2] text-[#6B4226] rounded-xl flex items-center justify-center shadow-inner shrink-0">
+                      <div className="w-11 h-11 bg-[#FBF7F2] text-[#6B4226] rounded-xl flex items-center justify-center shadow-inner shrink-0 group-hover:bg-[#6B4226]/5 transition-colors duration-200">
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-14v4m0 0l-8-4m8 4v10M4 7v10l8 4" />
                         </svg>
                       </div>
                       <div className="min-w-0 flex-1">
-                        {/* truncate garante que nomes gigantes não empurrem as linhas ou quebrem o card */}
-                        <h2 className="font-bold text-sm text-zinc-800 truncate">{item.alimento_nome}</h2>
-                        {/* Removido flex-wrap para travar os dados em uma linha horizontal única e limpa */}
+                        <h2 className="font-bold text-sm text-zinc-800 truncate group-hover:text-[#6B4226] transition-colors duration-200">{item.alimento_nome}</h2>
                         <div className="flex items-center gap-1.5 mt-0.5 text-zinc-400 text-[11px] font-medium whitespace-nowrap overflow-hidden text-ellipsis">
                           <span className="font-bold uppercase tracking-wider text-[10px] text-zinc-400 shrink-0">{item.categoria_nome}</span>
                           <span className="text-zinc-300 text-xs shrink-0">•</span>
@@ -171,11 +203,18 @@ export default function HomePage() {
                         </div>
                       </div>
                     </div>
-                    {/* shrink-0 impede que o indicador de data seja comprimido lateralmente */}
-                    <div className="text-right shrink-0 ml-3">
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded-lg inline-block whitespace-nowrap ${isCritico ? "bg-red-50 text-red-600" : "bg-[#6B7F3A]/5 text-[#6B7F3A]"}`}>
+                    
+                    {/* Elemento de Status + Ícone de Edição condicional no Hover */}
+                    <div className="text-right shrink-0 ml-3 flex items-center gap-2">
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-lg inline-block whitespace-nowrap transition-transform duration-200 group-hover:scale-95 ${isCritico ? "bg-red-50 text-red-600" : "bg-[#6B7F3A]/5 text-[#6B7F3A]"}`}>
                         {dias === 0 ? "Vence hoje" : dias === 1 ? "Vence amanhã" : dias < 0 ? "Vencido" : `${dias} dias`}
                       </span>
+                      {/* Pequeno lápis indicador que aparece suavemente no hover */}
+                      <div className="opacity-0 w-0 scale-75 group-hover:opacity-100 group-hover:w-5 group-hover:scale-100 transition-all duration-200 text-zinc-400 hover:text-[#6B4226]">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
+                        </svg>
+                      </div>
                     </div>
                   </div>
                 </button>
@@ -210,13 +249,10 @@ export default function HomePage() {
         })}
       </nav>
 
-      {/* ========================================== */}
-      {/* COMPONENTE INTERNO DE MODAL DE EDIÇÃO PREMIUM */}
-      {/* ========================================== */}
+      {/* MODAL DE EDIÇÃO */}
       {alimentoParaEditar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 backdrop-blur-sm p-4 w-screen h-screen">
-          <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-100 shadow-xl p-6 md:p-8 animate-fadeIn flex flex-col justify-between h-[480px]">
-            
+          <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-100 shadow-xl p-6 md:p-8 flex flex-col justify-between h-[480px]">
             <div className="flex flex-col flex-1 min-h-0">
               <div className="flex justify-between items-center mb-5 shrink-0">
                 <div>
@@ -294,11 +330,9 @@ export default function HomePage() {
                 {editLoading ? "Salvando..." : "Salvar Alterações"}
               </button>
             </div>
-
           </div>
         </div>
       )}
-
     </div>
   );
 }
