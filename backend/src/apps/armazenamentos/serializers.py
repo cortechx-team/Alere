@@ -94,9 +94,9 @@ class ArmazenamentoSerializer(serializers.ModelSerializer):
 class HistoricoRemocaoSerializer(serializers.ModelSerializer):
     # Serializa usando os novos nomes exigidos pela API externa
     quantidade = serializers.DecimalField(source='quantidade_removida', max_digits=10, decimal_places=2)
-    removido_quando = serializers.DateTimeField(source='data_remocao', read_only=True)
+    removido_quando = serializers.DateField(source='data_remocao', read_only=True) 
     
-    # Campos de escrita para aceitar os IDs relacionados, mas não os expõe na resposta
+  
     alimento = serializers.PrimaryKeyRelatedField(queryset=Alimento.objects.all(), write_only=True, required=False)
     casa = serializers.PrimaryKeyRelatedField(queryset=Casa.objects.all(), write_only=True, required=False)
     usuario = serializers.PrimaryKeyRelatedField(queryset=User.objects.all(), write_only=True, required=False, allow_null=True)
