@@ -75,9 +75,10 @@ class ImageProcessingService:
         return imagem_sem_sombra
 
     def aplicar_clahe(self, imagem_cinza):
-        clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(4, 4))
-        img_clahe = clahe.apply(imagem_cinza)
-        return img_clahe
+        # clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(4, 4))
+        # img_clahe = clahe.apply(imagem_cinza)
+        # return img_clahe
+        return imagem_cinza  # --- CLAHE DESATIVADO
 
     # função principal que executa todo o pipeline de processamento de imagem, desde a conversão dos bytes até o retorno dos bytes processados
     def pipeline_processamento_imagens(self, imagem_bytes: bytes) -> bytes:
