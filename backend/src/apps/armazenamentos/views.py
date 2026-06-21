@@ -126,7 +126,47 @@ class ArmazenamentoRemoverView(CasaAutenticadaMixin, APIView):
             armazenamento.save(update_fields=['quantidade_restante'])
 
         return Response(HistoricoRemocaoSerializer(historico).data, status=status.HTTP_201_CREATED)
-
+    
+# remover item COMPLETAMENTE do Armazenamento, seja por consumo ou descarte, registrando o tipo de remoção no histórico.
+class ArmazenamentoRemoverCompletoView(CasaAutenticadaMixin, APIView):
+    """Remove um item do armazenamento por completo, registrando no histórico."""
+    
+    def post(self, request, pk):
+        armazenamento = self.get_armazenamento(request, pk)
+        quantidade_total = armazenamento.quantidade_restante
+        
+        tipo_remocao = request.data.get('tipo_remocao')
+        if not tipo_remocao:
+            return Response(
+                {'erro': 'Campo tipo_remocao é obrigatório. Use "usado" ou "descartado"'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        payload = {
+            'casa': armazenamento.casa_id,
+            'alimento': armazenamento.alimento_id,
+            'quantidade': quantidade_total,
+            'tipo_remocao': tipo_remocao
+        }
+        
+        serializer = HistoricoRemocaoSerializer(data=payload, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        
+        ArmazenamentoValidator.validar_remocao(armazenamento, quantidade_total)
+        
+        historico = serializer.save(
+            casa=armazenamento.casa, 
+            alimento=armazenamento.alimento,
+            usuario=request.user
+        )
+        
+        armazenamento.delete()
+        
+        return Response(
+            HistoricoRemocaoSerializer(historico).data,
+            status=status.HTTP_201_CREATED
+        )
+    
 # rota get para listar o histórico de remoção de itens do armazenamento de uma casa.
 class HistoricoRemocaoListView(CasaAutenticadaMixin, APIView):
     def get(self, request):

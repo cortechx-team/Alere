@@ -17,20 +17,16 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
   const token = Cookies.get("access_token")
   console.log("Token:", token)
 
-  // 1. Cria os cabeçalhos padrão
   const headers: Record<string, string> = {}
 
-  // 2. SÓ adiciona application/json se NÃO for um envio de arquivo (FormData)
   if (!(options.body instanceof FormData)) {
     headers["Content-Type"] = "application/json"
   }
 
-  // 3. Adiciona o token se ele existir
   if (token) {
     headers["Authorization"] = `Bearer ${token}`
   }
 
-  // 4. Junta tudo com os cabeçalhos que porventura venham lá do componente
   const finalHeaders = {
     ...headers,
     ...options.headers,
@@ -42,7 +38,28 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
   })
 
   if (!res.ok) {
-    const error = await res.json().catch(() => ({}))
+    let errorData: any = {}
+    
+    try {
+      errorData = await res.json()
+    } catch (e) {
+      errorData = { detail: `Erro ${res.status}: ${res.statusText}` }
+    }
+
+    // Cria um erro estruturado com informações úteis
+    const error = new Error(
+      errorData?.detail || 
+      errorData?.message || 
+      errorData?.error || 
+      `Erro ${res.status}`
+    )
+    
+    Object.assign(error, {
+      status: res.status,
+      statusText: res.statusText,
+      data: errorData,
+    })
+
     throw error
   }
 

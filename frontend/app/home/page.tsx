@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { logout } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
 
-type Compartimento = "Todos" | "geladeira" | "freezer" | "despensa";
+// Alterado de 'freezer' para 'congelador' para alinhar com o validador do Django
+type Compartimento = "Todos" | "geladeira" | "congelador" | "despensa";
 
 interface Armazenamento {
   id: string;
@@ -28,7 +29,7 @@ function diasParaVencer(dataValidade: string): number {
 
 const LABEL: Record<string, string> = {
   geladeira: "Geladeira",
-  freezer: "Congelador",
+  congelador: "Congelador",
   despensa: "Despensa",
 };
 
@@ -43,6 +44,7 @@ export default function HomePage() {
 
   const [alimentoParaEditar, setAlimentoParaEditar] = useState<Armazenamento | null>(null);
   const [editLoading, setEditLoading] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -56,7 +58,7 @@ export default function HomePage() {
       setErro(null);
       try {
         const params = hubAtivo !== "Todos" ? `?compartimento=${hubAtivo}` : "";
-        const data = await apiFetch<Armazenamento[]>(`/api/armazenamentos/${params}`);
+        const data = await apiFetch(`/api/armazenamentos/${params}`);
         setArmazenamentos(data);
       } catch (e: any) {
         setErro("Erro ao buscar armazenamentos.");
@@ -98,6 +100,48 @@ export default function HomePage() {
     }
   }
 
+  // Função para lidar com a remoção completa do item usando a nova ArmazenamentoRemoverCompletoView
+ // Adicione logs para debugar:
+async function handleRemoverItemCompleto(motivo: "usado" | "descartado") {
+  if (!alimentoParaEditar) return;
+
+  const acaoTexto = motivo === "usado" ? "marcar como consumido" : "descartar";
+  const confirmar = window.confirm(`Deseja realmente ${acaoTexto} o item "${alimentoParaEditar.alimento_nome}" por completo?`);
+  if (!confirmar) return;
+
+  setDeleteLoading(true);
+  const idRemovido = alimentoParaEditar.id;
+  console.log("🔍 Removendo item:", idRemovido);
+
+  try {
+    console.log("📤 Enviando requisição...");
+    const response = await apiFetch(`/api/armazenamentos/${idRemovido}/remover-completo/`, {
+      method: "POST",
+      body: JSON.stringify({
+        tipo_remocao: motivo 
+      }),
+    });
+    
+    console.log("✅ Resposta recebida:", response);
+    
+    setArmazenamentos((prev) => {
+      const novaLista = prev.filter((item) => item.id !== idRemovido);
+      console.log("🗑️ Lista atualizada, removido:", idRemovido);
+      return novaLista;
+    });
+    
+    setAlimentoParaEditar(null);
+    console.log("✨ Modal fechado");
+    
+  } catch (err: any) {
+    console.error("❌ Erro completo:", err);
+    const mensagem = err.response?.data?.detail || err.message || "Erro ao registrar a remoção";
+    alert(`Erro: ${mensagem}`);
+  } finally {
+    setDeleteLoading(false);
+  }
+}
+
   if (!isMounted) {
     return <div className="min-h-screen bg-[#FBF7F2]" />;
   }
@@ -115,7 +159,6 @@ export default function HomePage() {
           <h1 className="text-2xl font-serif font-bold text-[#6B4226] tracking-tight">Alere</h1>
           
           <div className="flex items-center gap-2 border-l border-zinc-100 pl-4">
-            {/* Botão Calendário com Tooltip */}
             <Link 
               href="/calendar" 
               className="p-2.5 bg-[#FBF7F2] hover:bg-zinc-100 rounded-xl transition shadow-sm border border-zinc-100 flex items-center justify-center text-[#6B4226]"
@@ -127,7 +170,6 @@ export default function HomePage() {
               </svg>
             </Link>
 
-            {/* Botão Configurações com Tooltip */}
             <Link 
               href="/settings" 
               className="p-2.5 bg-[#FBF7F2] hover:bg-zinc-100 rounded-xl transition shadow-sm border border-zinc-100 flex items-center justify-center text-[#6B4226]"
@@ -182,9 +224,8 @@ export default function HomePage() {
                   key={item.id} 
                   onClick={() => setAlimentoParaEditar(item)}
                   className="block w-full text-left transition active:scale-[0.99] group"
-                  title="Clique para editar este item"
+                  title="Clique para editar ou dar baixa"
                 >
-                  {/* Card com efeito de Hover Animado (Sombra, Borda e Elevação) */}
                   <div className="bg-white rounded-2xl border border-zinc-100 shadow-sm px-4 h-20 hover:border-zinc-300 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ease-out flex items-center justify-between overflow-hidden">
                     <div className="flex items-center gap-3.5 min-w-0 flex-1">
                       <div className="w-11 h-11 bg-[#FBF7F2] text-[#6B4226] rounded-xl flex items-center justify-center shadow-inner shrink-0 group-hover:bg-[#6B4226]/5 transition-colors duration-200">
@@ -204,12 +245,10 @@ export default function HomePage() {
                       </div>
                     </div>
                     
-                    {/* Elemento de Status + Ícone de Edição condicional no Hover */}
                     <div className="text-right shrink-0 ml-3 flex items-center gap-2">
                       <span className={`text-xs font-bold px-2.5 py-1 rounded-lg inline-block whitespace-nowrap transition-transform duration-200 group-hover:scale-95 ${isCritico ? "bg-red-50 text-red-600" : "bg-[#6B7F3A]/5 text-[#6B7F3A]"}`}>
                         {dias === 0 ? "Vence hoje" : dias === 1 ? "Vence amanhã" : dias < 0 ? "Vencido" : `${dias} dias`}
                       </span>
-                      {/* Pequeno lápis indicador que aparece suavemente no hover */}
                       <div className="opacity-0 w-0 scale-75 group-hover:opacity-100 group-hover:w-5 group-hover:scale-100 transition-all duration-200 text-zinc-400 hover:text-[#6B4226]">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
@@ -231,8 +270,8 @@ export default function HomePage() {
       </div>
 
       <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-lg bg-white/95 backdrop-blur-md border-t border-zinc-100 shadow-xl z-40 py-4 flex justify-around rounded-t-3xl transition-all duration-300">
-        {(["Todos", "geladeira", "freezer", "despensa"] as Compartimento[]).map((key) => {
-          const labels: Record<string, string> = { Todos: "Todos", geladeira: "Geladeira", freezer: "Congelador", despensa: "Despensa" };
+        {(["Todos", "geladeira", "congelador", "despensa"] as Compartimento[]).map((key) => {
+          const labels: Record<string, string> = { Todos: "Todos", geladeira: "Geladeira", congelador: "Congelador", despensa: "Despensa" };
           return (
             <button
               key={key}
@@ -249,14 +288,14 @@ export default function HomePage() {
         })}
       </nav>
 
-      {/* MODAL DE EDIÇÃO */}
+      {/* MODAL DE EDIÇÃO E HISTÓRICO DE REMOÇÃO */}
       {alimentoParaEditar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 backdrop-blur-sm p-4 w-screen h-screen">
-          <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-100 shadow-xl p-6 md:p-8 flex flex-col justify-between h-[480px]">
+          <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-100 shadow-xl p-6 md:p-8 flex flex-col justify-between min-h-[520px]">
             <div className="flex flex-col flex-1 min-h-0">
               <div className="flex justify-between items-center mb-5 shrink-0">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Editando Item</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Gerenciar Item</span>
                   <h3 className="font-serif font-bold text-xl text-[#6B4226] mt-0.5">
                     {alimentoParaEditar.alimento_nome}
                   </h3>
@@ -306,30 +345,58 @@ export default function HomePage() {
                     className="w-full bg-[#FBF7F2] border border-transparent focus:border-zinc-200 focus:bg-white rounded-xl p-3 text-xs outline-none transition font-medium text-zinc-700"
                   >
                     <option value="geladeira">Geladeira</option>
-                    <option value="freezer">Congelador</option>
+                    <option value="congelador">Congelador</option>
                     <option value="despensa">Despensa</option>
                   </select>
                 </div>
               </form>
             </div>
 
-            <div className="pt-4 border-t border-zinc-50 shrink-0 flex gap-3">
-              <button
-                type="button"
-                onClick={() => setAlimentoParaEditar(null)}
-                className="flex-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-600 py-3.5 rounded-xl font-bold text-xs transition active:scale-[0.99]"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                form="edit-form"
-                disabled={editLoading}
-                className="flex-1 bg-[#6B4226] text-white py-3.5 rounded-xl font-bold text-xs shadow-sm hover:opacity-95 disabled:opacity-50 transition active:scale-[0.99]"
-              >
-                {editLoading ? "Salvando..." : "Salvar Alterações"}
-              </button>
+            <div className="pt-4 border-t border-zinc-100 shrink-0 flex flex-col gap-3">
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setAlimentoParaEditar(null)}
+                  className="flex-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-600 py-3.5 rounded-xl font-bold text-xs transition active:scale-[0.99]"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  form="edit-form"
+                  disabled={editLoading || deleteLoading}
+                  className="flex-1 bg-[#6B4226] text-white py-3.5 rounded-xl font-bold text-xs shadow-sm hover:opacity-95 disabled:opacity-50 transition active:scale-[0.99]"
+                >
+                  {editLoading ? "Salvando..." : "Salvar Alterações"}
+                </button>
+              </div>
+
+              <div className="w-full bg-zinc-50 border border-zinc-100 rounded-2xl p-3 flex flex-col gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block text-center">
+                  Já consumiu ou descartou este item?
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={editLoading || deleteLoading}
+                    onClick={() => handleRemoverItemCompleto("usado")}
+                    className="flex-1 bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 py-2.5 rounded-xl font-bold text-xs transition active:scale-[0.99] disabled:opacity-50 text-center"
+                  >
+                    {deleteLoading ? "Processando..." : "Consumi"}
+                  </button>
+                  
+                  <button
+                    type="button"
+                    disabled={editLoading || deleteLoading}
+                    onClick={() => handleRemoverItemCompleto("descartado")}
+                    className="flex-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-100 py-2.5 rounded-xl font-bold text-xs transition active:scale-[0.99] disabled:opacity-50 text-center"
+                  >
+                    {deleteLoading ? "Removendo..." : "Descartei"}
+                  </button>
+                </div>
+              </div>
             </div>
+
           </div>
         </div>
       )}
