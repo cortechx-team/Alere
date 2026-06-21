@@ -21,6 +21,25 @@ interface LinksCalendar {
   cadastrar_compras: string;
 }
 
+// Calcula a próxima ocorrência de um dia da semana (mesmo algoritmo do backend)
+// diaBackend: 0=Segunda ... 6=Domingo
+// Retorna Date. Se hoje já for o dia, retorna hoje.
+function proximaOcorrencia(diaBackend: number): Date {
+  const hoje = new Date();
+  // Converte backend (0=Seg) pra JS Date (0=Dom)
+  const diaJS = (diaBackend + 1) % 7;
+  const diff = (diaJS - hoje.getDay() + 7) % 7;
+  const proxima = new Date(hoje);
+  proxima.setDate(hoje.getDate() + diff);
+  return proxima;
+}
+
+function formatarData(data: Date): string {
+  const dia = String(data.getDate()).padStart(2, "0");
+  const mes = String(data.getMonth() + 1).padStart(2, "0");
+  return `${dia}/${mes}`;
+}
+
 export default function CalendarPage() {
   const router = useRouter();
 
@@ -29,6 +48,18 @@ export default function CalendarPage() {
   const [loadingMe, setLoadingMe] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [links, setLinks] = useState<LinksCalendar | null>(null);
+
+  // Datas calculadas dinamicamente com base no dia selecionado
+  const dataCompras =
+    diaSelecionado !== null ? proximaOcorrencia(diaSelecionado) : null;
+  const dataAtualizacao =
+    dataCompras
+      ? (() => {
+          const d = new Date(dataCompras);
+          d.setDate(d.getDate() - 1);
+          return d;
+        })()
+      : null;
 
   // Busca o dia_compras já salvo no perfil do usuário
   useEffect(() => {
@@ -143,12 +174,17 @@ export default function CalendarPage() {
                   />
                 </svg>
               </div>
-              <div>
+              <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-zinc-800">Atualizar o Alere</p>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
                   1 dia antes — revise o que tem em casa
                 </p>
               </div>
+              {dataAtualizacao && (
+                <span className="text-sm font-bold text-[#6B4226] shrink-0">
+                  {formatarData(dataAtualizacao)}
+                </span>
+              )}
             </div>
 
             {/* Evento 2 — Cadastrar compras */}
@@ -168,12 +204,17 @@ export default function CalendarPage() {
                   />
                 </svg>
               </div>
-              <div>
+              <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-zinc-800">Cadastrar compras</p>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
                   No dia das compras — cadastre os novos produtos
                 </p>
               </div>
+              {dataCompras && (
+                <span className="text-sm font-bold text-[#6B7F3A] shrink-0">
+                  {formatarData(dataCompras)}
+                </span>
+              )}
             </div>
           </div>
 
