@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { logout } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
 
-// Alterado de 'freezer' para 'congelador' para alinhar com o validador do Django
 type Compartimento = "Todos" | "geladeira" | "congelador" | "despensa";
 
 interface Armazenamento {
@@ -100,47 +99,32 @@ export default function HomePage() {
     }
   }
 
-  // Função para lidar com a remoção completa do item usando a nova ArmazenamentoRemoverCompletoView
- // Adicione logs para debugar:
-async function handleRemoverItemCompleto(motivo: "usado" | "descartado") {
-  if (!alimentoParaEditar) return;
+  async function handleRemoverItemCompleto(motivo: "usado" | "descartado") {
+    if (!alimentoParaEditar) return;
 
-  const acaoTexto = motivo === "usado" ? "marcar como consumido" : "descartar";
-  const confirmar = window.confirm(`Deseja realmente ${acaoTexto} o item "${alimentoParaEditar.alimento_nome}" por completo?`);
-  if (!confirmar) return;
+    const acaoTexto = motivo === "usado" ? "marcar como consumido" : "descartar";
+    const confirmar = window.confirm(`Deseja realmente ${acaoTexto} o item "${alimentoParaEditar.alimento_nome}" por completo?`);
+    if (!confirmar) return;
 
-  setDeleteLoading(true);
-  const idRemovido = alimentoParaEditar.id;
-  console.log("🔍 Removendo item:", idRemovido);
+    setDeleteLoading(true);
+    const idRemovido = alimentoParaEditar.id;
 
-  try {
-    console.log("📤 Enviando requisição...");
-    const response = await apiFetch(`/api/armazenamentos/${idRemovido}/remover-completo/`, {
-      method: "POST",
-      body: JSON.stringify({
-        tipo_remocao: motivo 
-      }),
-    });
-    
-    console.log("✅ Resposta recebida:", response);
-    
-    setArmazenamentos((prev) => {
-      const novaLista = prev.filter((item) => item.id !== idRemovido);
-      console.log("🗑️ Lista atualizada, removido:", idRemovido);
-      return novaLista;
-    });
-    
-    setAlimentoParaEditar(null);
-    console.log("✨ Modal fechado");
-    
-  } catch (err: any) {
-    console.error("❌ Erro completo:", err);
-    const mensagem = err.response?.data?.detail || err.message || "Erro ao registrar a remoção";
-    alert(`Erro: ${mensagem}`);
-  } finally {
-    setDeleteLoading(false);
+    try {
+      await apiFetch(`/api/armazenamentos/${idRemovido}/remover-completo/`, {
+        method: "POST",
+        body: JSON.stringify({ tipo_remocao: motivo }),
+      });
+      
+      setArmazenamentos((prev) => prev.filter((item) => item.id !== idRemovido));
+      setAlimentoParaEditar(null);
+      
+    } catch (err: any) {
+      const mensagem = err.response?.data?.detail || err.message || "Erro ao registrar a remoção";
+      alert(`Erro: ${mensagem}`);
+    } finally {
+      setDeleteLoading(false);
+    }
   }
-}
 
   if (!isMounted) {
     return <div className="min-h-screen bg-[#FBF7F2]" />;
@@ -167,6 +151,16 @@ async function handleRemoverItemCompleto(motivo: "usado" | "descartado") {
               <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <rect x="3" y="4" width="18" height="18" rx="4" />
                 <path strokeLinecap="round" d="M16 2v4M8 2v4M3 10h18" />
+              </svg>
+            </Link>
+
+            <Link 
+              href="/historico" 
+              className="p-2.5 bg-[#FBF7F2] hover:bg-zinc-100 rounded-xl transition shadow-sm border border-zinc-100 flex items-center justify-center text-[#6B4226]"
+              title="Histórico"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </Link>
 
@@ -288,7 +282,6 @@ async function handleRemoverItemCompleto(motivo: "usado" | "descartado") {
         })}
       </nav>
 
-      {/* MODAL DE EDIÇÃO E HISTÓRICO DE REMOÇÃO */}
       {alimentoParaEditar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 backdrop-blur-sm p-4 w-screen h-screen">
           <div className="w-full max-w-md bg-white rounded-3xl border border-zinc-100 shadow-xl p-6 md:p-8 flex flex-col justify-between min-h-[520px]">
@@ -396,7 +389,6 @@ async function handleRemoverItemCompleto(motivo: "usado" | "descartado") {
                 </div>
               </div>
             </div>
-
           </div>
         </div>
       )}
