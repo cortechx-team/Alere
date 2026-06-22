@@ -103,48 +103,48 @@ export default function AddFoodPage() {
         body: formData,
       });
 
-const itensConvertidos: ItemDetectado[] = resposta.matches.map(
-  (item: any, index: number) => {
-    const alimentoId = item.alimento_sugerido?.id ?? (alimentos[0]?.id ?? "");
-    const alimentoEncontrado = alimentos.find((a) => a.id === alimentoId);
+      const itensConvertidos: ItemDetectado[] = resposta.matches.map(
+        (item: any, index: number) => {
+          const alimentoId = item.alimento_sugerido?.id ?? (alimentos[0]?.id ?? "");
+          const alimentoEncontrado = alimentos.find((a) => a.id === alimentoId);
 
-    // DEFINE O COMPARTIMENTO INTELIGENTE:
-    // Se não puder despensa, tenta geladeira; se não, vai freezer; senão, despensa padrão
-    let compartimentoSugerido: Compartimento = "despensa";
-    if (alimentoEncontrado?.categoria) {
-      const cat = alimentoEncontrado.categoria;
-      if (!cat.dias_despensa || cat.dias_despensa === -1) {
-        if (cat.dias_geladeira && cat.dias_geladeira !== -1) {
-          compartimentoSugerido = "geladeira";
-        } else if (cat.dias_congelador && cat.dias_congelador !== -1) {
-          compartimentoSugerido = "freezer";
+          // DEFINE O COMPARTIMENTO INTELIGENTE:
+          // Se não puder despensa, tenta geladeira; se não, vai freezer; senão, despensa padrão
+          let compartimentoSugerido: Compartimento = "despensa";
+          if (alimentoEncontrado?.categoria) {
+            const cat = alimentoEncontrado.categoria;
+            if (!cat.dias_despensa || cat.dias_despensa === -1) {
+              if (cat.dias_geladeira && cat.dias_geladeira !== -1) {
+                compartimentoSugerido = "geladeira";
+              } else if (cat.dias_congelador && cat.dias_congelador !== -1) {
+                compartimentoSugerido = "freezer";
+              }
+            }
+          }
+
+          // Pega os dias do compartimento que foi escolhido acima
+          const dias =
+            compartimentoSugerido === "geladeira"
+              ? alimentoEncontrado?.categoria?.dias_geladeira
+              : compartimentoSugerido === "freezer"
+              ? alimentoEncontrado?.categoria?.dias_congelador
+              : alimentoEncontrado?.categoria?.dias_despensa;
+
+          return {
+            idTemporario: `ocr-${index}-${Date.now()}`,
+            textoOriginal: item.nome_original_nota,
+            alimentoId,
+            quantidade: item.quantidade ?? 1,
+            unidade: item.unidade ?? "kg",
+            compartimento: compartimentoSugerido,
+            dataValidade:
+              dias && dias !== -1
+                ? obterDataFuturaFormatada(dias)
+                : obterDataFuturaFormatada(0), // Se tudo falhar, joga o dia de hoje (evita erro 400)
+            score: item.score,
+          };
         }
-      }
-    }
-
-    // Pega os dias do compartimento que foi escolhido acima
-    const dias =
-      compartimentoSugerido === "geladeira"
-        ? alimentoEncontrado?.categoria?.dias_geladeira
-        : compartimentoSugerido === "freezer"
-        ? alimentoEncontrado?.categoria?.dias_congelador
-        : alimentoEncontrado?.categoria?.dias_despensa;
-
-    return {
-      idTemporario: `ocr-${index}-${Date.now()}`,
-      textoOriginal: item.nome_original_nota,
-      alimentoId,
-      quantidade: item.quantidade ?? 1,
-      unidade: item.unidade ?? "kg",
-      compartimento: compartimentoSugerido,
-      dataValidade:
-        dias && dias !== -1
-          ? obterDataFuturaFormatada(dias)
-          : obterDataFuturaFormatada(0), // Se tudo falhar, joga o dia de hoje (evita erro 400)
-      score: item.score,
-    };
-  }
-);
+      );
 
       if (itensConvertidos.length === 0) {
         setErro("Nenhum item foi identificado na nota. Tente outra foto ou cadastre manualmente.");
@@ -355,7 +355,12 @@ const itensConvertidos: ItemDetectado[] = resposta.matches.map(
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <button onClick={() => setModo("ocr")} className="w-full bg-white rounded-3xl p-6 text-left border border-zinc-100 shadow-sm hover:border-zinc-200 transition flex items-center justify-between group">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#FBF7F2] flex items-center justify-center text-2xl shrink-0 shadow-inner">📷</div>
+                <div className="w-14 h-14 rounded-2xl bg-[#FBF7F2] flex items-center justify-center shrink-0 shadow-inner">
+                  <svg className="w-6 h-6 text-[#6B4226]" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+                  </svg>
+                </div>
                 <div>
                   <h2 className="font-serif font-bold text-lg text-[#6B4226]">Escanear nota fiscal</h2>
                   <p className="text-xs text-zinc-400 mt-0.5">Tire uma foto para cadastrar vários itens de uma vez</p>
@@ -366,7 +371,11 @@ const itensConvertidos: ItemDetectado[] = resposta.matches.map(
 
             <button onClick={() => setModo("manual")} className="w-full bg-white rounded-3xl p-6 text-left border border-zinc-100 shadow-sm hover:border-zinc-200 transition flex items-center justify-between group">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#FBF7F2] flex items-center justify-center text-2xl shrink-0 shadow-inner">✍️</div>
+                <div className="w-14 h-14 rounded-2xl bg-[#FBF7F2] flex items-center justify-center shrink-0 shadow-inner">
+                  <svg className="w-6 h-6 text-[#6B7F3A]" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
+                  </svg>
+                </div>
                 <div>
                   <h2 className="font-serif font-bold text-lg text-[#6B4226]">Cadastro manual</h2>
                   <p className="text-xs text-zinc-400 mt-0.5">Selecione o alimento do banco e informe os dados</p>
@@ -442,7 +451,12 @@ const itensConvertidos: ItemDetectado[] = resposta.matches.map(
             {!loadingOcr && itensOcr.length === 0 && (
               <div className="max-w-2xl mx-auto bg-white rounded-3xl p-6 sm:p-10 border border-zinc-100 shadow-sm">
                 <label className="border-2 border-dashed border-zinc-200 hover:border-[#6B7F3A]/40 rounded-2xl p-8 sm:p-12 text-center flex flex-col items-center justify-center cursor-pointer transition bg-[#FBF7F2]/50 group">
-                  <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm text-2xl mb-4 group-hover:scale-105 transition-transform">📷</div>
+                  <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4 group-hover:scale-105 transition-transform">
+                    <svg className="w-7 h-7 text-[#6B4226]" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+                    </svg>
+                  </div>
                   <p className="text-base font-serif font-bold text-[#6B4226]">Toque para enviar a foto do cupom fiscal</p>
                   <p className="text-xs text-zinc-400 mt-1">Carregue imagens nítidas para melhor leitura da IA</p>
                   <input type="file" accept="image/*" className="hidden" onChange={handleOcrChange} />
