@@ -24,10 +24,19 @@ class ImageProcessingService:
         # Convertendo para escala de cinza e invertendo para destacar as bordas
         cinza = cv2.cvtColor(imagem, cv2.COLOR_BGR2GRAY)
         cinza = cv2.bitwise_not(cinza)
-        
+
+        # Resize para acelerar o processamento de detecção de bordas, mantendo a proporção
+        escala = 0.25
+        pequena = cv2.resize(cinza, None, fx=escala, fy=escala, interpolation=cv2.INTER_AREA)
+
         # Encontrando as coordenadas dos pixels não pretos para calcular o ângulo de rotação
-        coordenadas = np.column_stack(np.where(cinza > 0))
-        
+        coordenadas = np.column_stack(np.where(pequena > 0))
+
+        # Se a imagem reduzida não tiver nenhum pixel claro, não há o que alinhar —
+        # evita que minAreaRect quebre com um array vazio
+        if len(coordenadas) == 0:
+            return imagem
+
         # Calculando o ângulo de rotação usando a caixa delimitadora mínima
         angulo = cv2.minAreaRect(coordenadas)[-1]
 
@@ -36,48 +45,40 @@ class ImageProcessingService:
             angulo = -(90 + angulo)
         else:
             angulo = -angulo
-            
+
         # Se o ângulo for muito pequeno, consideramos que a imagem já está alinhada e não aplicamos rotação
         if abs(angulo) < 0.5:
             return imagem
-        
-        # Rotacionando a imagem para corrigir a inclinação usando o centro da imagem como ponto de rotação
+
+        # Rotacionando a imagem original (não a reduzida) para corrigir a inclinação,
+        # usando o centro da imagem como ponto de rotação
         (h, w) = imagem.shape[:2]
         centro = (w // 2, h // 2)
         matriz_rotacao = cv2.getRotationMatrix2D(centro, angulo, 1.0)
 
         # Aplicando a rotação com interpolação bicúbica para preservar a qualidade da imagem, e usando bordas replicadas para evitar artefatos
         imagem_rotacionada = cv2.warpAffine(
-            imagem, matriz_rotacao, (w, h), 
+            imagem, matriz_rotacao, (w, h),
             flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE
         )
         return imagem_rotacionada
 
     def remover_sombras_e_uniformizar(self, imagem_cinza):
+        h, w = imagem_cinza.shape
+        tamanho_kernel = max(15, (min(h, w) // 20) | 1)  # Nucleo proporcional ao tamanho da imagem, garantindo que seja ímpar para o medianBlur
 
-        # Criando um kernel grande para dilatar a imagem e obter uma estimativa do fundo, que é usado para remover as sombras
-        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (21, 21))
-        
-        # Dilatando a imagem para obter uma estimativa do fundo, e aplicando um desfoque mediano para suavizar essa estimativa
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (tamanho_kernel, tamanho_kernel))
         fundo = cv2.morphologyEx(imagem_cinza, cv2.MORPH_DILATE, kernel)
-        fundo = cv2.medianBlur(fundo, 21)
-        
-        # Dividindo a imagem original pela estimativa do fundo para remover as sombras, e escalando o resultado para o intervalo de 0 a 255
+        fundo = cv2.medianBlur(fundo, tamanho_kernel if tamanho_kernel % 2 == 1 else tamanho_kernel + 1)
+
         imagem_sem_sombra = cv2.divide(imagem_cinza, fundo, scale=255)
         return imagem_sem_sombra
 
     def aplicar_clahe(self, imagem_cinza):
-
-        # Aplicando CLAHE (Contrast Limited Adaptive Histogram Equalization) para melhorar o contraste da imagem, especialmente em áreas com iluminação desigual. O clipLimit controla o contraste máximo, e tileGridSize define o tamanho dos blocos para os quais o histograma é equalizado.
-        clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(4, 4))
-        img_clahe = clahe.apply(imagem_cinza)
-        
-        # Aplicando uma limiarização Otsu para converter a imagem em binária, o que pode ajudar a destacar os caracteres para OCR. O método Otsu calcula automaticamente o melhor limiar para separar o fundo do primeiro plano.
-        _, img_binaria = cv2.threshold(
-            img_clahe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
-        )
-        
-        return img_binaria
+        # clahe = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(4, 4))
+        # img_clahe = clahe.apply(imagem_cinza)
+        # return img_clahe
+        return imagem_cinza  # --- CLAHE DESATIVADO
 
     # função principal que executa todo o pipeline de processamento de imagem, desde a conversão dos bytes até o retorno dos bytes processados
     def pipeline_processamento_imagens(self, imagem_bytes: bytes) -> bytes:

@@ -34,6 +34,9 @@ class CalendarioSerializer(serializers.Serializer):
 class AdicionarUsuarioSerializer(serializers.Serializer):
     email = serializers.EmailField()
 
+class EntrarCasaSerializer(serializers.Serializer):
+    casa_id = serializers.UUIDField()
+
 
 class PerfilSerializer(serializers.ModelSerializer):
     casa = CasaSerializer(read_only=True)

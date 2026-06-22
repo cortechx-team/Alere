@@ -5,9 +5,11 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.db import IntegrityError
 
+from .models import Casa
 from .serializers import (
     RegistroSerializer, LoginSerializer, CasaSerializer,
     CalendarioSerializer, PerfilSerializer, AdicionarUsuarioSerializer,
+    EntrarCasaSerializer,
 )
 from .validators import (
     validar_credenciais, validar_usuario_sem_casa, validar_usuario_com_casa,
@@ -116,6 +118,30 @@ def adicionar_usuario(request):
         CasaSerializer(request.user.casa).data,
         status=status.HTTP_200_OK,
     )
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def entrar_casa(request):
+    serializer = EntrarCasaSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    validar_usuario_sem_casa(request.user)
+
+    try:
+        casa = Casa.objects.get(id=serializer.validated_data['casa_id'])
+    except Casa.DoesNotExist:
+        return Response(
+            {'detail': 'Casa não encontrada.'},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    validar_limite_casa(casa)
+
+    request.user.casa = casa
+    request.user.save(update_fields=['casa'])
+
+    return Response(CasaSerializer(casa).data, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
