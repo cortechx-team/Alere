@@ -81,7 +81,6 @@ export default function AddFoodPage() {
   }
 
   // --- LÓGICA DE PROCESSAMENTO DO ARQUIVO DA NOTA (OCR) ---
-    // --- LÓGICA DE PROCESSAMENTO DO ARQUIVO DA NOTA (OCR) ---
   async function handleOcrChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -98,15 +97,6 @@ export default function AddFoodPage() {
         body: formData,
       });
 
-      // resposta esperada do backend: { success: true, matches: [...] }
-      // cada item em matches:
-      // {
-      //   nome_original_nota: string,
-      //   quantidade: number,
-      //   unidade: string,
-      //   score: number,
-      //   alimento_sugerido: { id: string, nome: string }
-      // }
       const itensConvertidos: ItemDetectado[] = resposta.matches.map(
         (item: any, index: number) => {
           const alimentoId = item.alimento_sugerido?.id ?? (alimentos[0]?.id ?? "");
@@ -166,7 +156,6 @@ export default function AddFoodPage() {
     setErro(null);
 
     try {
-      // Dispara o salvamento de todos os itens da lista que o usuário revisou
       await Promise.all(
         itensOcr.map((item) =>
           apiFetch("/api/armazenamentos/", {
@@ -257,7 +246,7 @@ export default function AddFoodPage() {
         <button
           onClick={() => {
             if (itensOcr.length > 0) {
-              setItensOcr([]); // Limpa a lista e volta para o passo de upload
+              setItensOcr([]);
             } else if (modo !== "selecao") {
               setModo("selecao");
               setErro(null);
@@ -289,7 +278,12 @@ export default function AddFoodPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <button onClick={() => setModo("ocr")} className="w-full bg-white rounded-3xl p-6 text-left border border-zinc-100 shadow-sm hover:border-zinc-200 transition flex items-center justify-between group">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#FBF7F2] flex items-center justify-center text-2xl shrink-0 shadow-inner">📷</div>
+                <div className="w-14 h-14 rounded-2xl bg-[#FBF7F2] flex items-center justify-center shrink-0 shadow-inner">
+                  <svg className="w-6 h-6 text-[#6B4226]" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+                  </svg>
+                </div>
                 <div>
                   <h2 className="font-serif font-bold text-lg text-[#6B4226]">Escanear nota fiscal</h2>
                   <p className="text-xs text-zinc-400 mt-0.5">Tire uma foto para cadastrar vários itens de uma vez</p>
@@ -300,7 +294,11 @@ export default function AddFoodPage() {
 
             <button onClick={() => setModo("manual")} className="w-full bg-white rounded-3xl p-6 text-left border border-zinc-100 shadow-sm hover:border-zinc-200 transition flex items-center justify-between group">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#FBF7F2] flex items-center justify-center text-2xl shrink-0 shadow-inner">✍️</div>
+                <div className="w-14 h-14 rounded-2xl bg-[#FBF7F2] flex items-center justify-center shrink-0 shadow-inner">
+                  <svg className="w-6 h-6 text-[#6B7F3A]" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
+                  </svg>
+                </div>
                 <div>
                   <h2 className="font-serif font-bold text-lg text-[#6B4226]">Cadastro manual</h2>
                   <p className="text-xs text-zinc-400 mt-0.5">Selecione o alimento do banco e informe os dados</p>
@@ -376,7 +374,12 @@ export default function AddFoodPage() {
             {!loadingOcr && itensOcr.length === 0 && (
               <div className="max-w-2xl mx-auto bg-white rounded-3xl p-6 sm:p-10 border border-zinc-100 shadow-sm">
                 <label className="border-2 border-dashed border-zinc-200 hover:border-[#6B7F3A]/40 rounded-2xl p-8 sm:p-12 text-center flex flex-col items-center justify-center cursor-pointer transition bg-[#FBF7F2]/50 group">
-                  <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm text-2xl mb-4 group-hover:scale-105 transition-transform">📷</div>
+                  <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4 group-hover:scale-105 transition-transform">
+                    <svg className="w-7 h-7 text-[#6B4226]" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+                    </svg>
+                  </div>
                   <p className="text-base font-serif font-bold text-[#6B4226]">Toque para enviar a foto do cupom fiscal</p>
                   <p className="text-xs text-zinc-400 mt-1">Carregue imagens nítidas para melhor leitura da IA</p>
                   <input type="file" accept="image/*" className="hidden" onChange={handleOcrChange} />
@@ -417,14 +420,11 @@ export default function AddFoodPage() {
                     <tbody className="divide-y divide-zinc-100 text-sm text-zinc-700">
                       {itensOcr.map((item) => (
                         <tr key={item.idTemporario} className="hover:bg-zinc-50/60 transition">
-                          {/* Texto bruto que veio do cupom fiscal */}
                           <td className="py-3 px-3">
                             <span className="font-mono text-xs bg-zinc-100 px-2 py-1.5 rounded text-zinc-600 block truncate max-w-[200px]" title={item.textoOriginal}>
                               {item.textoOriginal}
                             </span>
                           </td>
-
-                          {/* Seletor dinâmico para amarrar o item lido a um ID real do banco */}
                           <td className="py-3 px-3">
                             <select
                               value={item.alimentoId}
@@ -436,8 +436,6 @@ export default function AddFoodPage() {
                               ))}
                             </select>
                           </td>
-
-                          {/* Quantidade */}
                           <td className="py-3 px-3">
                             <input
                               type="number"
@@ -446,8 +444,6 @@ export default function AddFoodPage() {
                               className="w-full bg-[#FBF7F2] p-2 rounded-lg text-xs border focus:bg-white outline-none"
                             />
                           </td>
-
-                          {/* Unidade */}
                           <td className="py-3 px-3">
                             <select
                               value={item.unidade}
@@ -459,8 +455,6 @@ export default function AddFoodPage() {
                               ))}
                             </select>
                           </td>
-
-                          {/* Compartimento destino */}
                           <td className="py-3 px-3">
                             <select
                               value={item.compartimento}
@@ -472,8 +466,6 @@ export default function AddFoodPage() {
                               <option value="despensa">Despensa</option>
                             </select>
                           </td>
-
-                          {/* Data de Validade calculada ou manual */}
                           <td className="py-3 px-3">
                             <input
                               type="date"
@@ -482,8 +474,6 @@ export default function AddFoodPage() {
                               className="w-full bg-[#FBF7F2] p-2 rounded-lg text-xs border outline-none"
                             />
                           </td>
-
-                          {/* Excluir linha caso o OCR leia lixo como "Total da Nota" */}
                           <td className="py-3 px-3 text-center">
                             <button
                               type="button"
@@ -500,7 +490,6 @@ export default function AddFoodPage() {
                   </table>
                 </div>
 
-                {/* BOTÕES DE SALVAMENTO EM LOTE */}
                 <div className="pt-4 border-t border-zinc-100 flex flex-col sm:flex-row justify-end gap-3">
                   <button
                     type="button"
