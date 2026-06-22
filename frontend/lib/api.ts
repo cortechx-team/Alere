@@ -15,26 +15,32 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
 
 export async function apiFetch(path: string, options: RequestInit = {}) {
   const token = Cookies.get("access_token")
-  console.log("Token:", token)
+  console.log("Token ativo na requisição:", token)
 
-  const headers: Record<string, string> = {}
+  // 1. Usar a classe nativa Headers resolve incompatibilidades de propriedades
+  const headers = new Headers()
 
+  // 2. Só define JSON se não for arquivo
   if (!(options.body instanceof FormData)) {
-    headers["Content-Type"] = "application/json"
+    headers.set("Content-Type", "application/json")
   }
 
+  // 3. Injeta a autenticação com segurança
   if (token) {
-    headers["Authorization"] = `Bearer ${token}`
+    headers.set("Authorization", `Bearer ${token}`)
   }
 
-  const finalHeaders = {
-    ...headers,
-    ...options.headers,
-  } as HeadersInit
+  // 4. Se você passou algum header customizado na chamada, mescla aqui
+  if (options.headers) {
+    Object.entries(options.headers).forEach(([key, value]) => {
+      headers.set(key, value)
+    })
+  }
 
+  // 5. Faz a requisição com o objeto Headers limpo
   const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
-    headers: finalHeaders,
+    headers, // Passa a instância da classe Headers
   })
 
   if (!res.ok) {
@@ -46,7 +52,6 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
       errorData = { detail: `Erro ${res.status}: ${res.statusText}` }
     }
 
-    // Cria um erro estruturado com informações úteis
     const error = new Error(
       errorData?.detail || 
       errorData?.message || 

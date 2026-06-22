@@ -1,10 +1,11 @@
-import os
+import re
 import logging
 import cv2 
 import easyocr
 from apps.alimentos.models import Alimento
 from .image_processing import ImageProcessingService
 from apps.armazenamentos.validators import ImagemNotaValidator
+from .expandir_abreviacoes import expandir_abreviacoes
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -59,8 +60,10 @@ class NotaFiscalOCRService:
             if not texto_completo_nota.strip():
                 raise ParseError("Nenhum texto pôde ser extraído da imagem da nota.")
 
+            texto_normalizado = self._normalizar_e_filtrar_texto(texto_completo_nota)
+
             # 4. Estruturação inteligente com Gemini
-            itens_estruturados = self.estruturar_texto_com_gemini(texto_completo_nota)
+            itens_estruturados = self.estruturar_texto_com_gemini(texto_normalizado)
 
             # 5. Fuzzy matching com o banco TACO
             return self.sugerir_itens_para_revisao(itens_estruturados)
@@ -127,3 +130,24 @@ class NotaFiscalOCRService:
                 })
                 
         return sugestoes
+    
+
+    def _normalizar_e_filtrar_texto(self, texto_bruto: str) -> str:
+        # Expande abreviacoes comuns para melhorar a correspondência, e filtra linhas irrelevantes
+        linhas_tratadas = []
+        
+        for linha in texto_bruto.split("\n"):
+            linha_limpa = linha.strip()
+            
+            # Ignora linhas vazias ou que começam com números/caracteres especiais (código de barras, etc)
+            if not linha_limpa or re.match(r'^[\d\W_]', linha_limpa):
+                continue
+                
+            linhas_tratadas.append(expandir_abreviacoes(linha_limpa))
+        
+        texto_normalizado = "\n".join(linhas_tratadas)
+        
+        if not texto_normalizado.strip():
+            raise ParseError("Após a filtragem, nenhuma linha de produto válida restou.")
+            
+        return texto_normalizado

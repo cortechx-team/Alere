@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 
@@ -30,6 +30,7 @@ interface ItemDetectado {
   unidade: string;
   compartimento: Compartimento;
   dataValidade: string;
+  score?: number;          // confiança do match do OCR, para feedback visual
 }
 
 export default function AddFoodPage() {
@@ -47,7 +48,7 @@ export default function AddFoodPage() {
   const [alimentoSelecionado, setAlimentoSelecionado] = useState<string>("");
   const [quantidade, setQuantidade] = useState("");
   const [unidade, setUnidade] = useState("kg");
-  const [compartimento, setCompartimento] = useState<Compartimento>("geladeira");
+  const [compartimento, setCompartimento] = useState<Compartimento>("despensa");
   const [dataValidade, setDataValidade] = useState("");
 
   // --- ESTADOS EXCLUSIVOS DO FLUXO OCR ---
@@ -56,25 +57,24 @@ export default function AddFoodPage() {
 
   // Buscar alimentos iniciais do sistema
   useEffect(() => {
-  async function fetchAlimentos() {
-    try {
-      const data = await apiFetch("/api/alimentos/");
-      
-      // Ordenação alfabética considerando acentos e caracteres especiais do português
-      const dadosOrdenados = data.sort((a: Alimento, b: Alimento) =>
-        a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" })
-      );
+    async function fetchAlimentos() {
+      try {
+        const data = await apiFetch("/api/alimentos/");
 
-      setAlimentos(dadosOrdenados);
-      if (dadosOrdenados.length > 0) setAlimentoSelecionado(dadosOrdenados[0].id);
-    } catch (e: any) {
-      setErro("Erro ao buscar alimentos.");
-    } finally {
-      setLoadingAlimentos(false);
+        const dadosOrdenados = data.sort((a: Alimento, b: Alimento) =>
+          a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" })
+        );
+
+        setAlimentos(dadosOrdenados);
+        if (dadosOrdenados.length > 0) setAlimentoSelecionado(dadosOrdenados[0].id);
+      } catch (e: any) {
+        setErro("Erro ao buscar alimentos.");
+      } finally {
+        setLoadingAlimentos(false);
+      }
     }
-  }
-  fetchAlimentos();
-}, []);
+    fetchAlimentos();
+  }, []);
 
   const alimentosFiltrados = alimentos.filter((a) =>
     a.nome.toLowerCase().includes(busca.toLowerCase())
@@ -87,7 +87,6 @@ export default function AddFoodPage() {
   }
 
   // --- LÓGICA DE PROCESSAMENTO DO ARQUIVO DA NOTA (OCR) ---
-    // --- LÓGICA DE PROCESSAMENTO DO ARQUIVO DA NOTA (OCR) ---
   async function handleOcrChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -104,37 +103,48 @@ export default function AddFoodPage() {
         body: formData,
       });
 
-      // resposta esperada do backend: { success: true, matches: [...] }
-      // cada item em matches:
-      // {
-      //   nome_original_nota: string,
-      //   quantidade: number,
-      //   unidade: string,
-      //   score: number,
-      //   alimento_sugerido: { id: string, nome: string }
-      // }
-      const itensConvertidos: ItemDetectado[] = resposta.matches.map(
-        (item: any, index: number) => {
-          const alimentoId = item.alimento_sugerido?.id ?? (alimentos[0]?.id ?? "");
-          const alimentoEncontrado = alimentos.find((a) => a.id === alimentoId);
+const itensConvertidos: ItemDetectado[] = resposta.matches.map(
+  (item: any, index: number) => {
+    const alimentoId = item.alimento_sugerido?.id ?? (alimentos[0]?.id ?? "");
+    const alimentoEncontrado = alimentos.find((a) => a.id === alimentoId);
 
-          const compartimentoSugerido: Compartimento = "geladeira";
-          const dias = alimentoEncontrado?.categoria?.dias_geladeira;
-
-          return {
-            idTemporario: `ocr-${index}-${Date.now()}`,
-            textoOriginal: item.nome_original_nota,
-            alimentoId,
-            quantidade: item.quantidade ?? 1,
-            unidade: item.unidade ?? "kg",
-            compartimento: compartimentoSugerido,
-            dataValidade:
-              dias && dias !== -1
-                ? obterDataFuturaFormatada(dias)
-                : "",
-          };
+    // DEFINE O COMPARTIMENTO INTELIGENTE:
+    // Se não puder despensa, tenta geladeira; se não, vai freezer; senão, despensa padrão
+    let compartimentoSugerido: Compartimento = "despensa";
+    if (alimentoEncontrado?.categoria) {
+      const cat = alimentoEncontrado.categoria;
+      if (!cat.dias_despensa || cat.dias_despensa === -1) {
+        if (cat.dias_geladeira && cat.dias_geladeira !== -1) {
+          compartimentoSugerido = "geladeira";
+        } else if (cat.dias_congelador && cat.dias_congelador !== -1) {
+          compartimentoSugerido = "freezer";
         }
-      );
+      }
+    }
+
+    // Pega os dias do compartimento que foi escolhido acima
+    const dias =
+      compartimentoSugerido === "geladeira"
+        ? alimentoEncontrado?.categoria?.dias_geladeira
+        : compartimentoSugerido === "freezer"
+        ? alimentoEncontrado?.categoria?.dias_congelador
+        : alimentoEncontrado?.categoria?.dias_despensa;
+
+    return {
+      idTemporario: `ocr-${index}-${Date.now()}`,
+      textoOriginal: item.nome_original_nota,
+      alimentoId,
+      quantidade: item.quantidade ?? 1,
+      unidade: item.unidade ?? "kg",
+      compartimento: compartimentoSugerido,
+      dataValidade:
+        dias && dias !== -1
+          ? obterDataFuturaFormatada(dias)
+          : obterDataFuturaFormatada(0), // Se tudo falhar, joga o dia de hoje (evita erro 400)
+      score: item.score,
+    };
+  }
+);
 
       if (itensConvertidos.length === 0) {
         setErro("Nenhum item foi identificado na nota. Tente outra foto ou cadastre manualmente.");
@@ -150,7 +160,7 @@ export default function AddFoodPage() {
 
   // Remover item que o usuário não quer cadastrar
   const removerItemOcr = (idTemp: string) => {
-    setItensOcr(prev => prev.filter(item => item.idTemporario !== idTemp));
+    setItensOcr((prev) => prev.filter((item) => item.idTemporario !== idTemp));
   };
 
   const atualizarItemOcr = <K extends keyof ItemDetectado>(
@@ -159,41 +169,88 @@ export default function AddFoodPage() {
     valor: ItemDetectado[K]
   ) => {
     setItensOcr((prev) =>
-      prev.map((item) =>
-        item.idTemporario === idTemp ? { ...item, [campo]: valor } : item
-      )
+      prev.map((item) => {
+        if (item.idTemporario !== idTemp) return item;
+
+        const itemAtualizado = { ...item, [campo]: valor };
+
+        // Recalcula a validade sugerida quando o alimento ou o compartimento muda
+        if (campo === "alimentoId" || campo === "compartimento") {
+          const alimentoId = campo === "alimentoId" ? (valor as string) : item.alimentoId;
+          const comp = campo === "compartimento" ? (valor as Compartimento) : item.compartimento;
+          const escolhido = alimentos.find((a) => a.id === alimentoId);
+
+          if (escolhido?.categoria) {
+            const dias =
+              comp === "geladeira"
+                ? escolhido.categoria.dias_geladeira
+                : comp === "freezer"
+                ? escolhido.categoria.dias_congelador
+                : escolhido.categoria.dias_despensa;
+
+            itemAtualizado.dataValidade =
+              dias && dias !== -1 ? obterDataFuturaFormatada(dias) : "";
+          }
+        }
+
+        return itemAtualizado;
+      })
     );
   };
 
   // --- CONFIRMAR E SALVAR TODOS OS ITENS NO BANCO ---
   async function handleSalvarItensOcr() {
     if (itensOcr.length === 0) return;
+    
     setLoading(true);
     setErro(null);
 
+    // 1. FILTRAGEM SEGURA: Remove qualquer item que não tenha um alimento selecionado
+    const itensValidos = itensOcr.filter(
+      (item) => item.alimentoId && item.alimentoId.trim() !== ""
+    );
+
+    if (itensValidos.length === 0) {
+      setErro("Nenhum item válido com alimento selecionado para salvar.");
+      setLoading(false);
+      return;
+    }
+
     try {
-      // Dispara o salvamento de todos os itens da lista que o usuário revisou
+      // 2. Dispara apenas para os itens que possuem dados consistentes
       await Promise.all(
-        itensOcr.map((item) =>
+        itensValidos.map((item) =>
           apiFetch("/api/armazenamentos/", {
             method: "POST",
             body: JSON.stringify({
               alimento: item.alimentoId,
-              quantidade_inicial: item.quantidade,
+              quantidade_inicial: Number(item.quantidade) || 1,
               unidade: item.unidade,
               compartimento: item.compartimento,
-              data_validade: item.dataValidade,
+              
+              data_validade: item.dataValidade && item.dataValidade.trim() !== "" 
+                ? item.dataValidade 
+                : new Date().toISOString().split("T")[0], 
             }),
           })
         )
       );
-      router.push("/home");
-    } catch (e) {
-      setErro("Ocorreu um erro ao salvar os itens revisados.");
-    } finally {
-      setLoading(false);
-    }
+
+    // Se todos os válidos salvaram, limpa o estado e avança
+    setItensOcr([]);
+    router.push("/home");
+  } catch (e: any) {
+    console.error("Erro detalhado no salvamento:", e);
+    // Exibe o erro real vindo do Django para sabermos o campo exato que rejeitou
+    setErro(
+      typeof e?.data === "object" 
+        ? JSON.stringify(e.data) 
+        : "Erro ao salvar alguns itens. Verifique se os dados estão corretos."
+    );
+  } finally {
+    setLoading(false);
   }
+}
 
   // --- LÓGICA DO CADASTRO MANUAL ---
   async function handleAdicionarManual() {
@@ -263,7 +320,7 @@ export default function AddFoodPage() {
         <button
           onClick={() => {
             if (itensOcr.length > 0) {
-              setItensOcr([]); // Limpa a lista e volta para o passo de upload
+              setItensOcr([]);
             } else if (modo !== "selecao") {
               setModo("selecao");
               setErro(null);
@@ -282,7 +339,10 @@ export default function AddFoodPage() {
           <p className="text-xs text-zinc-400 mt-0.5">
             {modo === "selecao" && "Como deseja cadastrar?"}
             {modo === "manual" && "Informe os detalhes do produto"}
-            {modo === "ocr" && (itensOcr.length > 0 ? `Encontramos ${itensOcr.length} itens. Ajuste se necessário.` : "A tecnologia OCR vai ler o cupom fiscal por foto")}
+            {modo === "ocr" &&
+              (itensOcr.length > 0
+                ? `Encontramos ${itensOcr.length} itens. Ajuste se necessário.`
+                : "A tecnologia OCR vai ler o cupom fiscal por foto")}
           </p>
         </div>
       </header>
@@ -321,7 +381,7 @@ export default function AddFoodPage() {
         {modo === "manual" && (
           <div className="bg-white rounded-3xl p-5 sm:p-8 border border-zinc-100 shadow-sm mt-2 max-w-4xl mx-auto">
             {erro && <div className="bg-red-50 border border-red-100 rounded-xl p-3.5 text-xs text-red-600 font-medium mb-5">{erro}</div>}
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-4">
                 <div>
@@ -373,7 +433,7 @@ export default function AddFoodPage() {
           </div>
         )}
 
-        {/* 3. FLUXO COMPLETO DO OCR (UPLOAD -> LOADING -> REVISÃO EM LISTA) */}
+        {/* 3. FLUXO COMPLETO DO OCR (UPLOAD -> LOADING -> REVISÃO EM CARDS) */}
         {modo === "ocr" && (
           <div className="w-full mx-auto mt-2">
             {erro && <div className="bg-red-50 border border-red-100 rounded-xl p-3.5 text-xs text-red-600 font-medium mb-4">{erro}</div>}
@@ -399,115 +459,30 @@ export default function AddFoodPage() {
               </div>
             )}
 
-            {/* PASSO C: TABELA DE CONFIRMAÇÃO E MAPEAMENTO */}
+            {/* PASSO C: CARDS DE CONFIRMAÇÃO COM BUSCA DE ALIMENTO */}
             {!loadingOcr && itensOcr.length > 0 && (
-              <div className="bg-white rounded-3xl p-4 sm:p-6 border border-zinc-100 shadow-sm space-y-6">
-                <div className="border-b border-zinc-100 pb-4">
+              <div className="space-y-4">
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-zinc-100 shadow-sm">
                   <h2 className="font-serif font-bold text-lg text-[#6B4226]">Confirmação de Itens Lidos</h2>
-                  <p className="text-xs text-zinc-400">Vincule o texto extraído da nota ao cadastro oficial correspondente no sistema.</p>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Revise cada item identificado na nota. Toque no nome do alimento para buscar e trocar, se necessário.
+                  </p>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-[800px]">
-                    <thead>
-                      <tr className="border-b border-zinc-200 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                        <th className="py-3 px-3">Texto Lido na Nota</th>
-                        <th className="py-3 px-3 w-64">Vincular ao Alimento do Sistema</th>
-                        <th className="py-3 px-3 w-24">Quant.</th>
-                        <th className="py-3 px-3 w-32">Unidade</th>
-                        <th className="py-3 px-3 w-40">Destino</th>
-                        <th className="py-3 px-3 w-40">Validade</th>
-                        <th className="py-3 px-3 w-10 text-center"></th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-zinc-100 text-sm text-zinc-700">
-                      {itensOcr.map((item) => (
-                        <tr key={item.idTemporario} className="hover:bg-zinc-50/60 transition">
-                          {/* Texto bruto que veio do cupom fiscal */}
-                          <td className="py-3 px-3">
-                            <span className="font-mono text-xs bg-zinc-100 px-2 py-1.5 rounded text-zinc-600 block truncate max-w-[200px]" title={item.textoOriginal}>
-                              {item.textoOriginal}
-                            </span>
-                          </td>
-
-                          {/* Seletor dinâmico para amarrar o item lido a um ID real do banco */}
-                          <td className="py-3 px-3">
-                            <select
-                              value={item.alimentoId}
-                              onChange={(e) => atualizarItemOcr(item.idTemporario, "alimentoId", e.target.value)}
-                              className="w-full bg-[#FBF7F2] p-2 rounded-lg text-xs font-semibold border focus:border-zinc-300 text-[#6B4226] outline-none"
-                            >
-                              {alimentos.map((a) => (
-                                <option key={a.id} value={a.id}>{a.nome}</option>
-                              ))}
-                            </select>
-                          </td>
-
-                          {/* Quantidade */}
-                          <td className="py-3 px-3">
-                            <input
-                              type="number"
-                              value={item.quantidade}
-                              onChange={(e) => atualizarItemOcr(item.idTemporario, "quantidade", Number(e.target.value))}
-                              className="w-full bg-[#FBF7F2] p-2 rounded-lg text-xs border focus:bg-white outline-none"
-                            />
-                          </td>
-
-                          {/* Unidade */}
-                          <td className="py-3 px-3">
-                            <select
-                              value={item.unidade}
-                              onChange={(e) => atualizarItemOcr(item.idTemporario, "unidade", e.target.value)}
-                              className="w-full bg-[#FBF7F2] p-2 rounded-lg text-xs border outline-none"
-                            >
-                              {["kg", "g", "litros", "ml", "unidades", "pacotes"].map((u) => (
-                                <option key={u} value={u}>{u}</option>
-                              ))}
-                            </select>
-                          </td>
-
-                          {/* Compartimento destino */}
-                          <td className="py-3 px-3">
-                            <select
-                              value={item.compartimento}
-                              onChange={(e) => atualizarItemOcr(item.idTemporario, "compartimento", e.target.value as Compartimento)}
-                              className="w-full bg-[#FBF7F2] p-2 rounded-lg text-xs border outline-none font-medium"
-                            >
-                              <option value="geladeira">Geladeira</option>
-                              <option value="freezer">Congelador</option>
-                              <option value="despensa">Despensa</option>
-                            </select>
-                          </td>
-
-                          {/* Data de Validade calculada ou manual */}
-                          <td className="py-3 px-3">
-                            <input
-                              type="date"
-                              value={item.dataValidade}
-                              onChange={(e) => atualizarItemOcr(item.idTemporario, "dataValidade", e.target.value)}
-                              className="w-full bg-[#FBF7F2] p-2 rounded-lg text-xs border outline-none"
-                            />
-                          </td>
-
-                          {/* Excluir linha caso o OCR leia lixo como "Total da Nota" */}
-                          <td className="py-3 px-3 text-center">
-                            <button
-                              type="button"
-                              onClick={() => removerItemOcr(item.idTemporario)}
-                              className="text-zinc-300 hover:text-red-500 font-bold transition p-1 text-sm"
-                              title="Remover este item da lista"
-                            >
-                              ✕
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {itensOcr.map((item) => (
+                    <ItemOcrCard
+                      key={item.idTemporario}
+                      item={item}
+                      alimentos={alimentos}
+                      onAtualizar={atualizarItemOcr}
+                      onRemover={removerItemOcr}
+                    />
+                  ))}
                 </div>
 
                 {/* BOTÕES DE SALVAMENTO EM LOTE */}
-                <div className="pt-4 border-t border-zinc-100 flex flex-col sm:flex-row justify-end gap-3">
+                <div className="bg-white rounded-3xl p-4 sm:p-6 border border-zinc-100 shadow-sm flex flex-col sm:flex-row justify-end gap-3">
                   <button
                     type="button"
                     onClick={() => setItensOcr([])}
@@ -530,6 +505,196 @@ export default function AddFoodPage() {
         )}
 
       </main>
+    </div>
+  );
+}
+
+// --- COMPONENTE DE CARD INDIVIDUAL COM BUSCA DE ALIMENTO ---
+
+interface ItemOcrCardProps {
+  item: ItemDetectado;
+  alimentos: Alimento[];
+  onAtualizar: <K extends keyof ItemDetectado>(
+    idTemp: string,
+    campo: K,
+    valor: ItemDetectado[K]
+  ) => void;
+  onRemover: (idTemp: string) => void;
+}
+
+function ItemOcrCard({ item, alimentos, onAtualizar, onRemover }: ItemOcrCardProps) {
+  const [buscaAberta, setBuscaAberta] = useState(false);
+  const [termoBusca, setTermoBusca] = useState("");
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const alimentoAtual = alimentos.find((a) => a.id === item.alimentoId);
+
+  const alimentosFiltrados = termoBusca
+    ? alimentos.filter((a) =>
+        a.nome.toLowerCase().includes(termoBusca.toLowerCase())
+      )
+    : alimentos;
+
+  // Fecha o dropdown de busca ao clicar fora do card
+  useEffect(() => {
+    function handleClickFora(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setBuscaAberta(false);
+        setTermoBusca("");
+      }
+    }
+    document.addEventListener("mousedown", handleClickFora);
+    return () => document.removeEventListener("mousedown", handleClickFora);
+  }, []);
+
+  function selecionarAlimento(alimentoId: string) {
+    onAtualizar(item.idTemporario, "alimentoId", alimentoId);
+    setBuscaAberta(false);
+    setTermoBusca("");
+  }
+
+  // Indicador visual de confiança do match feito pelo OCR
+  const corConfianca =
+    item.score === undefined
+      ? "bg-zinc-100 text-zinc-400"
+      : item.score >= 85
+      ? "bg-[#6B7F3A]/10 text-[#3A4A1C]"
+      : item.score >= 70
+      ? "bg-amber-50 text-amber-600"
+      : "bg-red-50 text-red-500";
+
+  return (
+    <div className="bg-white rounded-3xl p-4 border border-zinc-100 shadow-sm space-y-4 relative">
+
+      {/* Cabeçalho do card: texto original da nota + botão remover */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex-1 min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
+            Lido na nota
+          </p>
+          <p className="text-xs font-mono bg-zinc-50 px-2 py-1.5 rounded text-zinc-600 truncate" title={item.textoOriginal}>
+            {item.textoOriginal}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onRemover(item.idTemporario)}
+          className="text-zinc-300 hover:text-red-500 font-bold transition p-1 text-sm shrink-0"
+          title="Remover este item da lista"
+        >
+          ✕
+        </button>
+      </div>
+
+      {/* Campo de busca/seleção do alimento — substitui o select gigante */}
+      <div ref={containerRef} className="relative">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+          Alimento no sistema
+        </p>
+
+        <button
+          type="button"
+          onClick={() => setBuscaAberta((v) => !v)}
+          className="w-full bg-[#FBF7F2] border border-zinc-200 rounded-xl p-3 text-left text-sm font-semibold text-[#6B4226] flex items-center justify-between gap-2 hover:border-[#6B4226]/30 transition"
+        >
+          <span className="truncate">{alimentoAtual?.nome ?? "Selecionar alimento"}</span>
+          <span className="text-zinc-400 text-xs shrink-0">{buscaAberta ? "▲" : "▼"}</span>
+        </button>
+
+        {item.score !== undefined && (
+          <span className={`absolute -top-1 -right-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${corConfianca}`}>
+            {Math.round(item.score)}%
+          </span>
+        )}
+
+        {buscaAberta && (
+          <div className="absolute z-10 mt-2 w-full bg-white border border-zinc-200 rounded-xl shadow-lg overflow-hidden">
+            <input
+              type="text"
+              autoFocus
+              value={termoBusca}
+              onChange={(e) => setTermoBusca(e.target.value)}
+              placeholder="Buscar alimento..."
+              className="w-full p-3 text-sm outline-none border-b border-zinc-100"
+            />
+            <div className="max-h-48 overflow-y-auto divide-y divide-zinc-50">
+              {alimentosFiltrados.length === 0 && (
+                <p className="p-3 text-xs text-zinc-400 text-center">Nenhum alimento encontrado.</p>
+              )}
+              {alimentosFiltrados.slice(0, 50).map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => selecionarAlimento(a.id)}
+                  className={`w-full px-3 py-2.5 text-left text-sm flex items-center justify-between hover:bg-zinc-50 transition ${
+                    a.id === item.alimentoId ? "bg-[#6B7F3A]/10 text-[#3A4A1C] font-semibold" : "text-zinc-600"
+                  }`}
+                >
+                  <span className="truncate">{a.nome}</span>
+                  {a.id === item.alimentoId && <span className="text-[#6B7F3A] font-bold shrink-0">✓</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Quantidade e unidade lado a lado */}
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Quantidade</p>
+          <input
+            type="number"
+            value={item.quantidade}
+            onChange={(e) => onAtualizar(item.idTemporario, "quantidade", Number(e.target.value))}
+            className="w-full bg-[#FBF7F2] p-2.5 rounded-lg text-sm border border-zinc-200 outline-none focus:bg-white"
+          />
+        </div>
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Unidade</p>
+          <select
+            value={item.unidade}
+            onChange={(e) => onAtualizar(item.idTemporario, "unidade", e.target.value)}
+            className="w-full bg-[#FBF7F2] p-2.5 rounded-lg text-sm border border-zinc-200 outline-none"
+          >
+            {["kg", "g", "litros", "ml", "unidades", "pacotes"].map((u) => (
+              <option key={u} value={u}>{u}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Compartimento destino */}
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Destino</p>
+        <div className="grid grid-cols-3 gap-1 bg-[#FBF7F2] p-1 rounded-xl border border-zinc-200">
+          {(["geladeira", "freezer", "despensa"] as Compartimento[]).map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => onAtualizar(item.idTemporario, "compartimento", c)}
+              className={`py-2 rounded-lg text-xs font-semibold capitalize transition ${
+                item.compartimento === c
+                  ? "bg-white text-[#6B4226] shadow-sm"
+                  : "text-zinc-400 hover:text-zinc-600"
+              }`}
+            >
+              {c === "freezer" ? "congelador" : c}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Data de validade */}
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Validade</p>
+        <input
+          type="date"
+          value={item.dataValidade}
+          onChange={(e) => onAtualizar(item.idTemporario, "dataValidade", e.target.value)}
+          className="w-full bg-[#FBF7F2] p-2.5 rounded-lg text-sm border border-zinc-200 outline-none"
+        />
+      </div>
     </div>
   );
 }
