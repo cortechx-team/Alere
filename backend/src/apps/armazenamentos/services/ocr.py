@@ -80,10 +80,13 @@ class NotaFiscalOCRService:
 
     def estruturar_texto_com_gemini(self, texto_nota: str) -> ListaItensNotaSchema:
         prompt = (
-            "Você é um assistente especialista em compras e notas fiscais brasileiras. "
-            "Analise o texto bruto extraído via OCR de uma nota fiscal e identifique APENAS "
-            "os alimentos e produtos comprados. Extraia o nome do item, a quantidade e a unidade "
-            "de medida correspondente. Ignore dados como CNPJ, valores monetários, datas e cabeçalhos."
+                "Você é um assistente especialista em compras e notas fiscais brasileiras. "
+                "Analise o texto bruto extraído via OCR e identifique APENAS os alimentos e produtos comprados.\n\n"
+                "Exemplos de como interpretar abreviações comuns:\n"
+                "- 'IOG NAT DANONE 170G' → nome: 'Iogurte Natural Danone', quantidade: 170, unidade: 'g'\n"
+                "- 'ARROZ TIO JOAO 5KG' → nome: 'Arroz Tio João', quantidade: 5, unidade: 'kg'\n"
+                "- 'REFRIG COCA 2L' → nome: 'Refrigerante Coca-Cola', quantidade: 2, unidade: 'l'\n\n"
+                "Ignore dados como CNPJ, valores monetários, datas e cabeçalhos."
         )
 
         resposta = self.gemini_client.models.generate_content(

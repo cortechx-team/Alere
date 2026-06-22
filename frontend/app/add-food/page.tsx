@@ -56,19 +56,25 @@ export default function AddFoodPage() {
 
   // Buscar alimentos iniciais do sistema
   useEffect(() => {
-    async function fetchAlimentos() {
-      try {
-        const data = await apiFetch("/api/alimentos/");
-        setAlimentos(data);
-        if (data.length > 0) setAlimentoSelecionado(data[0].id);
-      } catch (e: any) {
-        setErro("Erro ao buscar alimentos.");
-      } finally {
-        setLoadingAlimentos(false);
-      }
+  async function fetchAlimentos() {
+    try {
+      const data = await apiFetch("/api/alimentos/");
+      
+      // Ordenação alfabética considerando acentos e caracteres especiais do português
+      const dadosOrdenados = data.sort((a: Alimento, b: Alimento) =>
+        a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" })
+      );
+
+      setAlimentos(dadosOrdenados);
+      if (dadosOrdenados.length > 0) setAlimentoSelecionado(dadosOrdenados[0].id);
+    } catch (e: any) {
+      setErro("Erro ao buscar alimentos.");
+    } finally {
+      setLoadingAlimentos(false);
     }
-    fetchAlimentos();
-  }, []);
+  }
+  fetchAlimentos();
+}, []);
 
   const alimentosFiltrados = alimentos.filter((a) =>
     a.nome.toLowerCase().includes(busca.toLowerCase())
