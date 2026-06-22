@@ -108,8 +108,27 @@ const itensConvertidos: ItemDetectado[] = resposta.matches.map(
     const alimentoId = item.alimento_sugerido?.id ?? (alimentos[0]?.id ?? "");
     const alimentoEncontrado = alimentos.find((a) => a.id === alimentoId);
 
-    const compartimentoSugerido: Compartimento = "despensa";
-    const dias = alimentoEncontrado?.categoria?.dias_despensa;
+    // DEFINE O COMPARTIMENTO INTELIGENTE:
+    // Se não puder despensa, tenta geladeira; se não, vai freezer; senão, despensa padrão
+    let compartimentoSugerido: Compartimento = "despensa";
+    if (alimentoEncontrado?.categoria) {
+      const cat = alimentoEncontrado.categoria;
+      if (!cat.dias_despensa || cat.dias_despensa === -1) {
+        if (cat.dias_geladeira && cat.dias_geladeira !== -1) {
+          compartimentoSugerido = "geladeira";
+        } else if (cat.dias_congelador && cat.dias_congelador !== -1) {
+          compartimentoSugerido = "freezer";
+        }
+      }
+    }
+
+    // Pega os dias do compartimento que foi escolhido acima
+    const dias =
+      compartimentoSugerido === "geladeira"
+        ? alimentoEncontrado?.categoria?.dias_geladeira
+        : compartimentoSugerido === "freezer"
+        ? alimentoEncontrado?.categoria?.dias_congelador
+        : alimentoEncontrado?.categoria?.dias_despensa;
 
     return {
       idTemporario: `ocr-${index}-${Date.now()}`,
@@ -121,7 +140,7 @@ const itensConvertidos: ItemDetectado[] = resposta.matches.map(
       dataValidade:
         dias && dias !== -1
           ? obterDataFuturaFormatada(dias)
-          : "",
+          : obterDataFuturaFormatada(0), // Se tudo falhar, joga o dia de hoje (evita erro 400)
       score: item.score,
     };
   }
@@ -182,31 +201,56 @@ const itensConvertidos: ItemDetectado[] = resposta.matches.map(
   // --- CONFIRMAR E SALVAR TODOS OS ITENS NO BANCO ---
   async function handleSalvarItensOcr() {
     if (itensOcr.length === 0) return;
+    
     setLoading(true);
     setErro(null);
 
+    // 1. FILTRAGEM SEGURA: Remove qualquer item que não tenha um alimento selecionado
+    const itensValidos = itensOcr.filter(
+      (item) => item.alimentoId && item.alimentoId.trim() !== ""
+    );
+
+    if (itensValidos.length === 0) {
+      setErro("Nenhum item válido com alimento selecionado para salvar.");
+      setLoading(false);
+      return;
+    }
+
     try {
+      // 2. Dispara apenas para os itens que possuem dados consistentes
       await Promise.all(
-        itensOcr.map((item) =>
+        itensValidos.map((item) =>
           apiFetch("/api/armazenamentos/", {
             method: "POST",
             body: JSON.stringify({
               alimento: item.alimentoId,
-              quantidade_inicial: item.quantidade,
+              quantidade_inicial: Number(item.quantidade) || 1,
               unidade: item.unidade,
               compartimento: item.compartimento,
-              data_validade: item.dataValidade,
+              
+              data_validade: item.dataValidade && item.dataValidade.trim() !== "" 
+                ? item.dataValidade 
+                : new Date().toISOString().split("T")[0], 
             }),
           })
         )
       );
-      router.push("/home");
-    } catch (e) {
-      setErro("Ocorreu um erro ao salvar os itens revisados.");
-    } finally {
-      setLoading(false);
-    }
+
+    // Se todos os válidos salvaram, limpa o estado e avança
+    setItensOcr([]);
+    router.push("/home");
+  } catch (e: any) {
+    console.error("Erro detalhado no salvamento:", e);
+    // Exibe o erro real vindo do Django para sabermos o campo exato que rejeitou
+    setErro(
+      typeof e?.data === "object" 
+        ? JSON.stringify(e.data) 
+        : "Erro ao salvar alguns itens. Verifique se os dados estão corretos."
+    );
+  } finally {
+    setLoading(false);
   }
+}
 
   // --- LÓGICA DO CADASTRO MANUAL ---
   async function handleAdicionarManual() {
